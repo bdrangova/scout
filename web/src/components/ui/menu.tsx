@@ -29,7 +29,7 @@ function MenuContent({
           data-slot="menu-content"
           className={cn(
             'z-50 flex min-w-44 origin-(--transform-origin) flex-col gap-0.5 rounded-xl border-fine border-line bg-surface p-1.5 text-[13px] text-ink shadow-panel outline-none',
-            'data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+            'motion-pop',
             className,
           )}
           {...props}

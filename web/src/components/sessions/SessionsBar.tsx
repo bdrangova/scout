@@ -1,70 +1,41 @@
+import { Link } from 'react-router'
 import { ScoutMark } from '@/components/brand/Scout'
-import { BookOpen, Keyboard, Settings } from 'lucide-react'
-import { useState } from 'react'
-import { SkillsHelp } from '@/components/common/SkillsHelp'
-import { HEADER_CHIP_CLASS, HEADER_INK_VARS } from '@/components/layout/AppHeader'
-import { Button } from '@/components/ui/button'
-import { Kbd, KbdGroup } from '@/components/ui/kbd'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { useHotkeys } from '@/lib/useHotkeys'
-import type { ListKind } from '@/lib/paths'
+import { HEADER_INK_VARS } from '@/components/layout/AppHeader'
+import { AgentToggle } from '@/components/shell/AgentToggle'
+import { AppMenuButton } from '@/components/shell/AppMenuButton'
+import { useAppShell } from '@/components/shell/app-shell-context'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { WORK_ROUTE } from '@/lib/paths'
 import { cn } from '@/lib/utils'
-import { ThemeToggle } from '@/theme/ThemeToggle'
-import { SettingsDialog } from '@/components/worktrees/SettingsDialog'
-import { SessionKindToggle } from './SessionKindToggle'
-
-const ICON_CHIP = cn(HEADER_CHIP_CLASS, 'w-(--header-control-h) px-0')
 
 /**
- * The bar of the sessions list: the session bar's height (`--shell-h`) and colour with the
- * wordmark and the Worktrees | Development | Test runs | PR reviews toggle where Sessions and the tabs will be, then the Skills (`?`), Shortcuts (Ctrl+?) and Settings icon buttons and the theme. No rail here.
+ * The bar of the list pages: the session bar's height (`--shell-h`) and colour. Navigation and the utilities live in the app sidebar, so it holds
+ * only the sidebar's button and the wordmark below 1024px (where the sidebar is a drawer), the name alone while the sidebar is folded to its strip, and the Agent button at the far right.
  */
-/** `onHelp` toggles the shortcuts help (button and Ctrl+?); `?` toggles Skills; `onSettingsSaved` runs after the Settings dialog saved. */
-export function SessionsBar({ kind, onHelp, onSettingsSaved }: { kind: ListKind; onHelp: () => void; onSettingsSaved?: () => void }) {
-  const [skillsOpen, setSkillsOpen] = useState(false)
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  useHotkeys({ help: () => setSkillsOpen((open) => !open), altHelp: onHelp })
+export function SessionsBar() {
+  const folded = useAppShell()?.sidebar.view === 'strip'
   return (
     <TooltipProvider delay={150}>
       <header
         data-slot="session-bar"
-        className={cn('flex min-h-(--shell-h) flex-wrap items-center gap-3 border-b-fine border-line bg-hdr px-5 text-hdr-ink max-lg:px-3.5 py-2', HEADER_INK_VARS)}
+        className={cn('@container flex min-h-(--shell-h) items-center gap-3 border-b-fine border-line bg-hdr px-5 py-2 text-hdr-ink max-lg:px-3.5', HEADER_INK_VARS)}
       >
-        <span className="flex shrink-0 items-center gap-2.5 text-xl font-bold tracking-[-.01em]"><ScoutMark className="size-9" />Scout</span>
-        <div className="max-sm:order-last max-sm:basis-full"><SessionKindToggle kind={kind} /></div>
+        <AppMenuButton />
+        <Link
+          to={WORK_ROUTE}
+          className={cn(
+            'flex shrink-0 items-center gap-2.5 rounded-lg text-xl font-bold tracking-[-.01em] text-inherit no-underline outline-none focus-visible:outline-2 focus-visible:outline-focus',
+            // From 1024px the sidebar's header has the mark and the name; folded to its strip it keeps the mark only, so the name stays here, right beside it.
+            folded ? 'lg:-ml-2.5' : 'lg:hidden',
+          )}
+        >
+          <ScoutMark className={cn('size-9', folded && 'lg:hidden')} />
+          Scout
+        </Link>
         <div className="ml-auto flex items-center gap-3">
-          <Tooltip>
-            <TooltipTrigger render={<Button size="sm" aria-label="Skills" onClick={() => setSkillsOpen(true)} className={ICON_CHIP} />}>
-              <BookOpen aria-hidden />
-            </TooltipTrigger>
-            <TooltipContent side="bottom">
-              Skills
-              <Kbd>?</Kbd>
-            </TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger render={<Button size="sm" aria-label="Keyboard shortcuts" onClick={onHelp} className={ICON_CHIP} />}>
-              <Keyboard aria-hidden />
-            </TooltipTrigger>
-            <TooltipContent side="bottom">
-              Keyboard shortcuts
-              <KbdGroup>
-                <Kbd>Ctrl</Kbd>
-                <Kbd>?</Kbd>
-              </KbdGroup>
-            </TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger render={<Button size="sm" aria-label="Settings" onClick={() => setSettingsOpen(true)} className={ICON_CHIP} />}>
-              <Settings aria-hidden />
-            </TooltipTrigger>
-            <TooltipContent side="bottom">Settings</TooltipContent>
-          </Tooltip>
-          <ThemeToggle />
+          <AgentToggle roomy />
         </div>
       </header>
-      <SkillsHelp open={skillsOpen} onOpenChange={setSkillsOpen} />
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} onSaved={onSettingsSaved} />
     </TooltipProvider>
   )
 }

@@ -19,6 +19,11 @@ async function openMenu(bar: HTMLElement, itemName: string) {
   fireEvent.click(await screen.findByRole('menuitem', { name: itemName }))
 }
 
+/** The requests the menu made: the bar's own preload of the Diagram's data is not the menu's. */
+function menuCalls(fetchMock: Parameters<typeof calls>[0]) {
+  return calls(fetchMock).filter((call) => !call.includes('/blueprint'))
+}
+
 beforeEach(() => window.localStorage.clear())
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -35,22 +40,22 @@ describe('BarMenu: delete session', () => {
     expect(screen.getByTestId('location')).toHaveTextContent(`/s/${SESSION_ID}/files`)
     await openMenu(bar, 'Delete session…')
     expect(await screen.findByText('Delete this session permanently?')).toBeInTheDocument()
-    expect(calls(fetchMock)).toEqual([])
+    expect(menuCalls(fetchMock)).toEqual([])
     await userEvent.click(screen.getByRole('button', { name: 'Delete permanently' }))
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Session deleted', expect.anything()))
-    expect(calls(fetchMock)).toEqual([archive, del])
+    expect(menuCalls(fetchMock)).toEqual([archive, del])
     // No route matches /d here: the session page is gone.
     await waitFor(() => expect(screen.queryByTestId('location')).not.toBeInTheDocument())
   })
 
   it('says "Delete test run…" for a test run and leaves for the test run list', async () => {
     const id = testRunDetailFixture.manifest.id
-    const fetchMock = stubApi({ [`POST /api/sessions/${id}/archive`]: () => json(200, { id }), [`DELETE /api/sessions/archived/${id}`]: () => json(200, { id }) })
+    const fetchMock = stubApi({ [`GET /api/sessions/${id}/workspace`]: () => json(200, null), [`POST /api/sessions/${id}/archive`]: () => json(200, { id }), [`DELETE /api/sessions/archived/${id}`]: () => json(200, { id }) })
     const { bar } = renderShell(`/t/${SESSION_ID}/scenarios`, { kind: 'test-run', page: <Page /> })
     await openMenu(bar, 'Delete test run…')
     await userEvent.click(await screen.findByRole('button', { name: 'Delete permanently' }))
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
-    expect(calls(fetchMock)).toEqual([`POST /api/sessions/${id}/archive`, `DELETE /api/sessions/archived/${id}`])
+    expect(calls(fetchMock)).toEqual([`GET /api/sessions/${id}/workspace`, `POST /api/sessions/${id}/archive`, `DELETE /api/sessions/archived/${id}`])
     await waitFor(() => expect(screen.queryByTestId('location')).not.toBeInTheDocument())
   })
 
@@ -61,7 +66,7 @@ describe('BarMenu: delete session', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Delete permanently' }))
     expect(await screen.findByText('Claude Code is still working on this session')).toBeInTheDocument()
     expect(screen.getByText('Delete this session permanently?')).toBeInTheDocument()
-    expect(calls(fetchMock)).toEqual([archive])
+    expect(menuCalls(fetchMock)).toEqual([archive])
     expect(screen.getByTestId('location')).toBeInTheDocument()
     expect(toast.success).not.toHaveBeenCalled()
   })

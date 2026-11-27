@@ -32,3 +32,7 @@ and the roots `run`, `plan`, `bugs`. Every root stays inside the run folder (no 
 Check one with `npx tsx cli/src/index.ts run-index validate fixtures/test-runs/<name>/run`.
 
 A real run gets its plan and bugs the same way: `scout run-file add <id> plan <file>` and `scout run-file add <id> bug <folder>` copy them into the run, and `scout run-file refresh <id>` copies them again when the originals changed.
+
+## Before / after runs
+
+- `fix-run/run/` (mode `fix`) and `change-run/run/` (mode `change`): steps carry `before` (master) and `after` (branch) captures under `scenarios/<id>/captures/` (placeholder PNGs, red "BEFORE" and green "AFTER", and 3-4 s clips that differ). `fix-run` also has an after-only step, a before-only step, a failing pair and one flat screenshot beside the steps.

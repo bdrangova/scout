@@ -123,6 +123,13 @@ export function evidenceRoute(sessionId: string, path: string): string {
   return `/s/${encodeURIComponent(sessionId)}/evidence/${encodePath(path)}`
 }
 
+/** Web route of a test run shown inside a session's Evidence tab (and on one of its scenarios). */
+export function evidenceRunRoute(sessionId: string, runId: string, scenarioId?: string): string {
+  const params = new URLSearchParams({ run: runId })
+  if (scenarioId !== undefined) params.set('scenario', scenarioId)
+  return `/s/${encodeURIComponent(sessionId)}/evidence?${params.toString()}`
+}
+
 export type SessionKind = 'code-review' | 'test-run' | 'pr-review'
 
 /** The route prefix of a session kind: `/s` for code reviews, `/t` for test runs. */
@@ -189,21 +196,19 @@ export function repoName(repoPath: string): string {
   return slash === -1 ? trimmed : trimmed.slice(slash + 1)
 }
 
-/** The list of a session kind: `/d` for code reviews (Development), `/t` for test runs, `/pr` for PR reviews. */
-export function sessionListRoute(kind: SessionKind): string {
-  return kind === 'pr-review' ? '/pr' : kind === 'test-run' ? '/t' : '/d'
-}
+/** Work, the app's home: every piece of work with its sessions. The old `/w`, `/d` and `/t` redirect here. */
+export const WORK_ROUTE = '/'
 
-/** A top-level list: the worktrees or one of the session kinds. */
-export type ListKind = SessionKind | 'worktrees'
+/** The Inbox: other people's PRs waiting for your review. */
+export const INBOX_ROUTE = '/pr'
 
-/** The next list in the `T` cycle: Worktrees, Development, Test runs, PR reviews, then back. */
+/** The two top-level pages. */
+export type ListKind = 'work' | 'inbox'
+
+/** The other page of the `T` toggle: Work and Inbox. */
 export function otherKindRoute(kind: ListKind): string {
-  return kind === 'worktrees' ? '/d' : kind === 'code-review' ? '/t' : kind === 'test-run' ? '/pr' : '/'
+  return kind === 'work' ? INBOX_ROUTE : WORK_ROUTE
 }
-
-/** The worktrees list route, the app's home (`/w` redirects here). */
-export const WORKTREES_ROUTE = '/'
 
 /** A worktree's own route (`/w/:id`). */
 export function worktreeRoute(id: string): string {

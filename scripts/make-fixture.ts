@@ -127,7 +127,7 @@ async function main(): Promise<void> {
     reports.push({ id: run.id, title: run.title, covers: run.covers, repo: run.repo, tree: null })
   }
 
-  const worktrees = await writeWorktrees(clean, cleanOrigin)
+  const worktrees = await writeWorktrees(clean, cleanOrigin, media)
 
   printSummary(reports)
   console.log('')

@@ -13,7 +13,7 @@ describe('AppHeader', () => {
       </ThemeProvider>,
     )
     const banner = screen.getByRole('banner')
-    const order = [screen.getByText('Brand'), screen.getByRole('heading'), screen.getByRole('button', { name: 'Archive' }), screen.getByRole('group', { name: 'Colour theme' })]
+    const order = [screen.getByText('Brand'), screen.getByRole('heading'), screen.getByRole('button', { name: 'Archive' }), screen.getByRole('button', { name: /^Theme:/ })]
     for (let index = 1; index < order.length; index += 1) {
       expect(order[index - 1]!.compareDocumentPosition(order[index]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     }

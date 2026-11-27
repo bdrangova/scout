@@ -60,7 +60,7 @@ function renderList() {
 }
 
 describe('OpenComments', () => {
-  it('groups the open comments under Files, Evidence, Spec and Extras by path, with the effective verdict summary', () => {
+  it('groups the open comments under Files, Evidence and Spec (the spec sources and the extras in one list) by path, with the effective verdict summary', () => {
     renderList()
     expect(screen.getByLabelText('5 open')).toHaveTextContent('5')
     expect(screen.getByLabelText('1 resolved')).toHaveTextContent('1')
@@ -72,8 +72,10 @@ describe('OpenComments', () => {
     const evidence = screen.getByLabelText('Dismissing the bar')
     expect(within(evidence).getByText('at 0:42')).toBeInTheDocument()
     expect(within(evidence).getByRole('link').getAttribute('href')).toMatch(/\/evidence\/dismiss\.webm$/)
-    expect(screen.getByLabelText('Architecture')).toBeInTheDocument()
+    const extra = screen.getByLabelText('Architecture')
+    expect(within(extra).getByRole('link').getAttribute('href')).toMatch(/\/spec\?doc=extra%3Aarchitecture\.md$/)
     const spec = screen.getByLabelText('QI-15472')
+    expect(within(spec).getByRole('link').getAttribute('href')).toMatch(/\/spec\?doc=spec%3Ajira\.md$/)
     expect(within(spec).getByText('AC 3 is not covered.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 3, name: 'Spec' })).toBeInTheDocument()
     // A comment on a file that is no longer in the tree is listed under its full path.

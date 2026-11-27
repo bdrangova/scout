@@ -4,10 +4,9 @@ import { expect, test, type Page } from '@playwright/test'
 import { E2E_STORE } from './store.ts'
 
 /**
- * The test-run module end to end on the throwaway fixture store (see
- * `playwright.config.ts`): toggle the list to Test runs → open the demo run → the overview → the Review page →
- * Submit with "Changes requested" and an overall note → the feedback is saved and the page shows the `/scout-apply-test-review` command.
- * Verdicts on scenarios are not driven here: they belong to the storyboard (M4b) and join this spec when it lands.
+ * The test-run module end to end on the throwaway fixture store (see `playwright.config.ts`): toggle the list to Test runs → open the demo run →
+ * it lands on Review, Full, on the first scenario → Grid and Full → Run details (a sheet, its section in the URL) → the old routes redirect →
+ * the Send sheet with "Request changes" and an overall note → the feedback is saved and the sheet shows the `/scout-apply-review` command.
  */
 
 const SESSION_ID = '20261021-1800-diffing-run-7e2a'
@@ -49,47 +48,80 @@ test.describe('test-run session', () => {
     await page.close()
   })
 
-  test('toggles the list to Test runs and opens the run on its overview', async () => {
-    await page.goto('/d')
-    await expect(page.getByRole('heading', { level: 1, name: 'Development' })).toBeVisible()
-    await page.getByRole('link', { name: 'Test runs', exact: true }).click()
-    await expect(page).toHaveURL(/\/t$/)
+  test('opens the run on Review from Work filtered to tests', async () => {
+    // The old Test runs list redirects to Work filtered to work that has tests.
+    await page.goto('/t')
+    await expect(page).toHaveURL(/\/\?filter=tests$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Work' })).toBeVisible()
+    await expect(page.getByText('Loading work…')).toHaveCount(0, { timeout: 20_000 })
+    await page.locator(`a[href$="/t/${SESSION_ID}"]`).first().click()
+    await expect(page).toHaveURL(new RegExp(`/t/${SESSION_ID}/review`))
 
-    const row = page.locator(`[data-href*="${SESSION_ID}"]`)
-    await expect(row).toBeVisible()
-    await row.click()
-    await expect(page).toHaveURL(new RegExp(`/t/${SESSION_ID}/overview`))
+  })
+
+  test('Review is the whole page: one scenario in Full, a Grid of tiles, the result line and no tab strip', async () => {
+    await page.goto(`/t/${SESSION_ID}/review`)
+    await expect(page).toHaveURL(new RegExp(`/t/${SESSION_ID}/review/[\\w-]+`))
+    const card = page.getByRole('article', { name: 'Happy path' })
+    await expect(card).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Sections' })).toHaveCount(0)
+    await expect(page.locator('[data-slot="run-result"]')).toContainText(/pass/)
+
+    // The media takes most of the height: at least 60% of the viewport.
+    const area = await card.locator('[data-slot="evidence-area"]').boundingBox()
+    const viewport = page.viewportSize()
+    expect(area?.height ?? 0).toBeGreaterThanOrEqual((viewport?.height ?? 900) * 0.6 - 1)
+
+    const toolbar = page.getByRole('toolbar', { name: 'Scenarios' })
+    await toolbar.getByRole('button', { name: 'Grid' }).click()
+    await expect(page).toHaveURL(/mode=grid/)
+    await expect(page.getByRole('list', { name: 'All scenarios' })).toBeVisible()
+    await page.getByRole('list', { name: 'All scenarios' }).getByRole('button', { name: 'Empty result', exact: true }).click()
+    await expect(page.getByRole('article', { name: 'Empty result' })).toBeVisible()
+    await expect(page).not.toHaveURL(/mode=grid/)
+  })
+
+  test('Run details is a sheet whose section is in the URL, and the old routes open it', async () => {
+    await page.goto(`/t/${SESSION_ID}/review`)
+    await page.getByRole('button', { name: /Run details/ }).click()
+    const sheet = page.getByRole('dialog', { name: 'Run details' })
+    await expect(sheet).toBeVisible()
+    await expect(page).toHaveURL(/details=/)
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(sheet).toHaveCount(0)
+    await expect(page).not.toHaveURL(/details=/)
 
     await page.goto(`/t/${SESSION_ID}/overview`)
-    await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
-  })
-
-  test('opens the Review page', async () => {
-    await page.goto(`/t/${SESSION_ID}/review`)
-    // The index route lands on a scenario card; the deck shows one card at a time with its counter.
-    await expect(page).toHaveURL(new RegExp(`/t/${SESSION_ID}/review/[\\w-]+`))
-    await expect(page.getByRole('article', { name: 'Happy path' })).toBeVisible()
-  })
-
-  test('submits "Changes requested" with an overall note and shows the pending command', async () => {
+    await expect(page).toHaveURL(new RegExp(`/t/${SESSION_ID}/review.*details=summary`))
+    await expect(page.getByRole('dialog', { name: 'Run details' })).toBeVisible()
+    await page.goto(`/t/${SESSION_ID}/logs`)
+    await expect(page).toHaveURL(/details=logs/)
     await page.goto(`/t/${SESSION_ID}/submit`)
-    await expect(page.getByRole('heading', { level: 1, name: 'Submit' })).toBeVisible()
+    await expect(page).toHaveURL(/send=1/)
+    await expect(page.getByRole('dialog', { name: 'Send review' })).toBeVisible()
+  })
 
-    // The main app's Submit, worded for a test run: no PR description, no Reject.
-    await expect(page.getByRole('radio', { name: /^Accept/ })).toBeVisible()
-    await expect(page.getByRole('radio', { name: /^Reject/ })).toHaveCount(0)
-    await expect(page.getByRole('region', { name: 'Run summary' })).toBeVisible()
-    await expect(page.getByRole('region', { name: 'PR description' })).toHaveCount(0)
+  test('sends "Request changes" with an overall note from the Send sheet and shows the pending command', async () => {
+    await page.goto(`/t/${SESSION_ID}/review`)
+    await page.getByRole('button', { name: /^Send/ }).click()
+    const sheet = page.getByRole('dialog', { name: 'Send review' })
+    await expect(sheet).toBeVisible()
 
-    await page.getByRole('radio', { name: /^Changes requested/ }).click()
-    await expect(page.getByRole('radio', { name: /^Changes requested/ })).toHaveAttribute('aria-checked', 'true')
-    await page.getByRole('textbox', { name: 'Overall feedback' }).fill(OVERALL)
+    // The decision, worded for a test run: no PR description, no Reject, and no summary repeat (it is in Run details).
+    await expect(sheet.getByRole('radio', { name: /^Approve/ })).toBeVisible()
+    await expect(sheet.getByRole('radio', { name: /^Reject/ })).toHaveCount(0)
+    await expect(sheet.getByRole('region', { name: 'Run summary' })).toHaveCount(0)
+    await expect(sheet.getByRole('region', { name: 'PR description' })).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Submit to current session' }).click()
+    await sheet.getByRole('radio', { name: /^Request changes/ }).click()
+    await expect(sheet.getByRole('radio', { name: /^Request changes/ })).toHaveAttribute('aria-checked', 'true')
+    await sheet.getByRole('textbox', { name: 'Overall feedback' }).fill(OVERALL)
 
-    const pending = page.getByRole('region', { name: 'Feedback pending' })
+    await sheet.getByRole('button', { name: 'Send to current session' }).click()
+
+    const pending = sheet.getByRole('region', { name: 'Feedback pending' })
     await expect(pending).toBeVisible()
-    await expect(pending.getByText('/scout-apply-test-review').first()).toBeVisible()
+    await expect(pending.getByText('/scout-apply-review').first()).toBeVisible()
   })
 
   test('wrote the test-run snapshot and its markdown to disk', async () => {

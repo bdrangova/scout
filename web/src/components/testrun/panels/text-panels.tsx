@@ -1,7 +1,8 @@
 import type { Panel } from "@scout/shared";
 import { Link } from "react-router";
 import { Markdown } from "@/components/common/Markdown";
-import { runFileUrl, testRunRoute } from "@/lib/paths";
+import { runFileUrl } from "@/lib/paths";
+import { useRunPlace } from "@/lib/run-place";
 import { useSessionContext } from "@/lib/session-context";
 import { cn } from "@/lib/utils";
 
@@ -98,6 +99,7 @@ function isWebUrl(url: string): boolean {
 
 export function LinksPanel({ panel }: { panel: Of<"links"> }) {
   const { sessionId } = useSessionContext();
+  const place = useRunPlace();
   return (
     <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-[13px] font-semibold">
       {panel.items.map((item, index) => (
@@ -105,7 +107,7 @@ export function LinksPanel({ panel }: { panel: Of<"links"> }) {
           {item.scenario !== undefined ? (
             <Link
               className="underline underline-offset-2"
-              to={testRunRoute(sessionId, "review", item.scenario)}
+              to={place.link(item.scenario)}
             >
               {item.label}
             </Link>

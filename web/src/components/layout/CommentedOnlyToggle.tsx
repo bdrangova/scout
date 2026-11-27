@@ -1,5 +1,6 @@
 import { MessageSquare } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Hint } from '@/components/ui/hint'
 
 interface CommentedOnlyToggleProps {
   /** Items in the list with open comments: worn as a badge; at zero the toggle is disabled. */
@@ -15,11 +16,11 @@ interface CommentedOnlyToggleProps {
 export function CommentedOnlyToggle({ count, active, onToggle, size = 'md', className }: CommentedOnlyToggleProps) {
   const label = active ? 'Show all items' : count === 0 ? 'No items with comments' : 'Show only items with comments'
   return (
+    <Hint label={label}>
     <button
       type="button"
       aria-pressed={active}
       aria-label="Only commented"
-      title={label}
       disabled={count === 0}
       onClick={onToggle}
       className={cn(
@@ -40,5 +41,6 @@ export function CommentedOnlyToggle({ count, active, onToggle, size = 'md', clas
       )}
       <span className="sr-only">, {count} with comments</span>
     </button>
+    </Hint>
   )
 }

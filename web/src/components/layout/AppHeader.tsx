@@ -12,9 +12,9 @@ export const HEADER_CHIP_CLASS = 'h-(--header-control-h) rounded-(--header-contr
 /** Lines and shadows inside a header are derived from `--hdr-ink`, so chips stay inked on both fills (yellow in light, blue in dark). */
 export const HEADER_INK_VARS = '[--line:color-mix(in_srgb,var(--hdr-ink)_34%,transparent)] [--sh:color-mix(in_srgb,var(--hdr-ink)_20%,transparent)]'
 
-/** `HEADER_ICON_CLASS` as a `Button`. Needs `aria-label` + `title`. For a link, put the class on the `Link` itself. */
+/** `HEADER_ICON_CLASS` as a `Button`. Needs an `aria-label`; its tooltip says the same. For a link, put the class on the `Link` itself. */
 export function HeaderIconButton({ className, ...props }: ButtonProps) {
-  return <Button size="icon-sm" className={cn(HEADER_ICON_CLASS, className)} {...props} />
+  return <Button size="icon-sm" tipSide="bottom" className={cn(HEADER_ICON_CLASS, className)} {...props} />
 }
 
 export interface AppHeaderProps extends Omit<ComponentProps<'div'>, 'children'> {

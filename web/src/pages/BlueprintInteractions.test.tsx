@@ -4,14 +4,14 @@ import userEvent from '@testing-library/user-event'
 import { forwardRef, useEffect, useImperativeHandle, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadBlueprintSelection } from '@/lib/blueprint'
+import { loadBlueprintSelection, saveBlueprintSelection } from '@/lib/blueprint'
 import { type ReviewContextValue } from '@/state/review-context'
 import { JournalContext } from '@/state/journal-context'
 import { fp, makeTreeFile, reviewResponseFixture, SESSION_ID, sessionDetailFixture } from '@/test/fixtures'
 import { makeJournal } from '@/test/journal'
 import { mockReviewApi } from '@/test/mock-api'
+import { DiagramHarness } from '@/test/diagram-harness'
 import { renderShell } from '@/test/render-shell'
-import { BlueprintPage } from './BlueprintPage'
 
 const mocks = vi.hoisted(() => ({ state: { blueprint: null as unknown, layout: null as unknown } }))
 
@@ -66,14 +66,14 @@ const dispatched: ReviewAction[] = []
 const setVerdict = vi.fn<ReviewContextValue['setVerdict']>(() => false)
 function open(search = '', entries: Record<string, FileReview> = {}) {
   dispatched.length = 0
-  renderShell(`/s/${SESSION_ID}/blueprint${search}`, {
+  renderShell(`/s/${SESSION_ID}/files${search === '' ? '?mode=diagram' : `${search}&mode=diagram`}`, {
     detail,
     dispatch: (action) => dispatched.push(action as ReviewAction),
     setVerdict,
     fileReview: (path) => entries[path] ?? null,
     page: (
       <JournalContext.Provider value={{ journal: makeJournal([]), loading: false, error: null, reload: () => {} }}>
-        <BlueprintPage />
+        <DiagramHarness />
         <Where />
       </JournalContext.Provider>
     ),
@@ -92,27 +92,42 @@ beforeEach(() => {
   mocks.state.layout = null
 })
 
-const openCard = (path: string) => fireEvent.click(within(box(path)).getByRole('button', { name: new RegExp(`${path.split('/').pop()?.replace('.', '\\.')}`) }))
+const clickBox = (path: string) => fireEvent.click(within(box(path)).getByRole('button', { name: new RegExp(`${path.split('/').pop()?.replace('.', '\\.')}`) }))
 
-describe('cards over the diagram', () => {
-  it('opens on a file header click with the diagram\'s files, on that file, and puts it in the URL', () => {
+/** The picked files' cards, as "View all" leaves the URL: `?sel=` names the saved picks, `?file=` is the open card. */
+function openCards(file: string, picks: readonly string[] = PATHS.filter((path) => path.startsWith('a/'))) {
+  const key = saveBlueprintSelection(SESSION_ID, picks) ?? ''
+  open(`?at=pkg:a&file=${file}&sel=${key}`)
+}
+
+describe('opening a file from the diagram', () => {
+  it('a plain click on a file box opens that file in the File view, keeping the diagram\'s place in the URL', () => {
     open('?at=pkg:a')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    openCard('a/A3.ts')
-    const dialog = screen.getByRole('dialog', { name: 'a' })
+    clickBox('a/A3.ts')
+    expect(where().pathname).toBe(`/s/${SESSION_ID}/files/a/A3.ts`)
+    expect(where().searchParams.get('mode')).toBe('swipe')
+    expect(where().searchParams.get('at')).toBe('pkg:a')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('cards over the diagram (View all)', () => {
+  it('open on the picked files, on that file, as a stack, with the file and the picks in the URL', () => {
+    openCards('a/A3.ts')
+    const dialog = screen.getByRole('dialog', { name: '8 selected files' })
     expect(within(dialog).getByRole('article', { name: 'a/A3.ts' })).toBeInTheDocument()
     expect(within(dialog).getByText('4 / 8')).toBeInTheDocument()
-    expect(document.querySelector('[data-slot="deck-peek"]')).toBeNull()
+    expect(document.querySelector('[data-slot="deck-peek"]')).not.toBeNull()
     expect(within(dialog).getByRole('button', { name: /Approve/ })).toBeInTheDocument()
-    expect(where().pathname).toBe(`/s/${SESSION_ID}/blueprint`)
+    expect(where().pathname).toBe(`/s/${SESSION_ID}/files`)
     expect(where().searchParams.get('file')).toBe('a/A3.ts')
     expect(where().searchParams.get('at')).toBe('pkg:a')
-    expect(where().searchParams.get('sel')).toBeNull()
+    expect(where().searchParams.get('sel')).not.toBeNull()
   })
 
   it('moves with the arrows and the arrow keys, keeping ?file= in step', () => {
-    open('?at=pkg:a')
-    openCard('a/A3.ts')
+    openCards('a/A3.ts')
     fireEvent.click(screen.getByRole('button', { name: 'Next file' }))
     expect(where().searchParams.get('file')).toBe('a/A4.ts')
     fireEvent.keyDown(window, { key: 'ArrowLeft' })
@@ -122,16 +137,14 @@ describe('cards over the diagram', () => {
   })
 
   it('approves through the review action and stays open', () => {
-    open('?at=pkg:a')
-    openCard('a/A3.ts')
+    openCards('a/A3.ts')
     fireEvent.keyDown(window, { key: 'a' })
     expect(setVerdict).toHaveBeenCalledWith('a/A3.ts', 'approved', TREE.find((file) => file.path === 'a/A3.ts')?.fingerprint)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
   it('does not take the keys while a comment is being typed', () => {
-    open('?at=pkg:a')
-    openCard('a/A3.ts')
+    openCards('a/A3.ts')
     const field = document.createElement('textarea')
     document.body.append(field)
     fireEvent.keyDown(field, { key: 'a' })
@@ -139,48 +152,56 @@ describe('cards over the diagram', () => {
     expect(setVerdict).not.toHaveBeenCalled()
   })
 
-  it('closes on Esc, on the scrim and on the corner button, and clears the URL each time', async () => {
-    open('?at=pkg:a')
-    openCard('a/A0.ts')
+  it('close on Esc, on the scrim and on the corner button, and clear the URL each time', async () => {
+    openCards('a/A0.ts')
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(where().searchParams.get('file')).toBeNull()
+    expect(where().searchParams.get('sel')).toBeNull()
     expect(where().searchParams.get('at')).toBe('pkg:a')
 
-    openCard('a/A1.ts')
+    cleanup()
+    openCards('a/A1.ts')
     const scrim = document.querySelector('[data-slot="blueprint-deck-scrim"]')
     expect(scrim).toHaveClass('bg-black/75')
     fireEvent.click(scrim as Element)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(where().searchParams.get('file')).toBeNull()
 
-    openCard('a/A2.ts')
+    cleanup()
+    openCards('a/A2.ts')
     await userEvent.click(screen.getByRole('button', { name: 'Close cards' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(where().searchParams.get('file')).toBeNull()
   })
 
-  it('opens when the page loads with ?file=, and drops a file the diagram does not have', () => {
-    open('?at=pkg:a&file=a/A5.ts')
-    expect(screen.getByRole('article', { name: 'a/A5.ts' })).toBeInTheDocument()
-    cleanup()
-    open('?at=pkg:a&file=b/B1.ts')
+  it('drop a file the picks do not have, picks that cannot be read, and a file with no picks', () => {
+    openCards('b/B1.ts')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(where().searchParams.get('file')).toBeNull()
     expect(where().searchParams.get('at')).toBe('pkg:a')
+    cleanup()
+    open('?at=pkg:a&file=a/A5.ts&sel=nope')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(where().searchParams.get('sel')).toBeNull()
+    cleanup()
+    open('?at=pkg:a&file=a/A5.ts')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(where().searchParams.get('file')).toBeNull()
   })
 
-  it('keeps the canvas keys quiet while open: S does nothing, and Esc closes the cards instead of going up a level', () => {
-    open('?at=pkg:a')
-    openCard('a/A0.ts')
-    fireEvent.keyDown(window, { key: 's' })
+  it('keep the canvas keys quiet while open: V does nothing, and Esc closes the cards instead of going up a level', () => {
+    openCards('a/A0.ts')
+    fireEvent.keyDown(window, { key: 'v' })
     // The page behind a modal dialog is hidden from the accessibility tree.
     expect(screen.getByRole('button', { name: 'Select', hidden: true })).toHaveAttribute('aria-pressed', 'false')
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(where().searchParams.get('at')).toBe('pkg:a')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
+})
 
+describe('other clicks on the diagram', () => {
   it('does nothing special for Ctrl or Cmd + click, or the macOS Ctrl right-click', () => {
     open('?at=pkg:a')
     fireEvent.click(box('a/A0.ts'), { ctrlKey: true })
@@ -197,7 +218,7 @@ describe('cards over the diagram', () => {
 })
 
 describe('select mode', () => {
-  it('toggles with the button and the S key, and Esc leaves it before going up a level', async () => {
+  it('toggles with the button and the V key, and Esc leaves it before going up a level', async () => {
     open('?at=pkg:a')
     const toggle = screen.getByRole('button', { name: 'Select' })
     expect(toggle).toHaveAttribute('aria-pressed', 'false')
@@ -205,9 +226,9 @@ describe('select mode', () => {
     await userEvent.click(toggle)
     expect(toggle).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('toolbar', { name: 'Selected files' })).toBeInTheDocument()
-    fireEvent.keyDown(document.body, { key: 's' })
+    fireEvent.keyDown(document.body, { key: 'v' })
     expect(toggle).toHaveAttribute('aria-pressed', 'false')
-    fireEvent.keyDown(document.body, { key: 'S' })
+    fireEvent.keyDown(document.body, { key: 'V' })
     expect(toggle).toHaveAttribute('aria-pressed', 'true')
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(toggle).toHaveAttribute('aria-pressed', 'false')
@@ -218,7 +239,7 @@ describe('select mode', () => {
 
   it('picks on a click in select mode instead of opening the cards', () => {
     open('?at=pkg:a')
-    fireEvent.keyDown(document.body, { key: 's' })
+    fireEvent.keyDown(document.body, { key: 'v' })
     fireEvent.click(pickBox(/^File a\/A0\.ts/))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(pickBox(/^File a\/A0\.ts/)).toHaveAttribute('aria-checked', 'true')
@@ -241,7 +262,7 @@ describe('select mode', () => {
     expect(first).toHaveClass('opacity-55', 'cursor-pointer')
     expect(first.querySelector('[data-slot="blueprint-pick"]')).toHaveAttribute('data-state', 'none')
     await userEvent.click(within(first).getByRole('button', { name: /A0\.ts/ }))
-    expect(where().pathname).toBe(`/s/${SESSION_ID}/blueprint`)
+    expect(where().pathname).toBe(`/s/${SESSION_ID}/files`)
     expect(first).toHaveAttribute('aria-checked', 'true')
     expect(first).toHaveClass('outline-selected')
     expect(first).not.toHaveClass('opacity-55')
@@ -291,7 +312,7 @@ describe('select mode', () => {
     drag(box('a/A0.ts'))
     expect(box('a/A0.ts').style.left).not.toBe(before)
 
-    fireEvent.keyDown(document.body, { key: 's' })
+    fireEvent.keyDown(document.body, { key: 'v' })
     const picked = pickBox(/^File a\/A1\.ts/)
     const left = picked.style.left
     const top = picked.style.top
@@ -395,7 +416,7 @@ describe('selection bar', () => {
     await userEvent.click(pickBox(/^File a\/A2\.ts/))
     await userEvent.click(screen.getByRole('button', { name: 'View all' }))
     const url = where()
-    expect(url.pathname).toBe(`/s/${SESSION_ID}/blueprint`)
+    expect(url.pathname).toBe(`/s/${SESSION_ID}/files`)
     expect(url.searchParams.get('at')).toBe('pkg:a')
     expect(url.searchParams.get('file')).toBe('a/A2.ts')
     const key = url.searchParams.get('sel')

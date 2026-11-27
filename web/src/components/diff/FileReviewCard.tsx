@@ -257,6 +257,7 @@ export function FileReviewCard({
             label={pendingReject ? `Why reject ${name}?` : `Comment on ${name}`}
             pendingReject={pendingReject}
             collapsible
+            hideWhenFolded
             focusToken={localFocus + commentFocusToken}
             draft={draft}
             onDraftChange={(text) => setDraft(file.path, text)}

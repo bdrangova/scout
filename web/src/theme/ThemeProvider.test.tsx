@@ -26,7 +26,7 @@ describe('ThemeProvider', () => {
     vi.unstubAllGlobals()
   })
 
-  it('follows prefers-color-scheme when the setting is system', () => {
+  it('follows prefers-color-scheme when the setting is system', async () => {
     mockMatchMedia(true)
     render(
       <ThemeProvider>
@@ -34,7 +34,10 @@ describe('ThemeProvider', () => {
       </ThemeProvider>,
     )
     expect(document.documentElement).toHaveClass('dark')
-    expect(screen.getByRole('button', { name: 'System' })).toHaveAttribute('aria-pressed', 'true')
+    const toggle = screen.getByRole('button', { name: 'Theme: System' })
+    expect(toggle).not.toHaveAttribute('title')
+    await userEvent.setup().hover(toggle)
+    expect(await screen.findByText('Theme: System (click for Light)', undefined, { timeout: 2000 })).toBeInTheDocument()
   })
 
   it('persists an explicit choice and applies .dark on <html>', async () => {
@@ -46,11 +49,15 @@ describe('ThemeProvider', () => {
       </ThemeProvider>,
     )
     expect(document.documentElement).not.toHaveClass('dark')
-    await user.click(screen.getByRole('button', { name: 'Dark' }))
+    // System (light here) -> Light -> Dark -> System: one button cycles the setting.
+    await user.click(screen.getByRole('button', { name: 'Theme: System' }))
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
+    await user.click(screen.getByRole('button', { name: 'Theme: Light' }))
     expect(document.documentElement).toHaveClass('dark')
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
-    await user.click(screen.getByRole('button', { name: 'Light' }))
+    await user.click(screen.getByRole('button', { name: 'Theme: Dark' }))
     expect(document.documentElement).not.toHaveClass('dark')
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('system')
   })
 
   it('reads the stored setting on mount', () => {
@@ -73,11 +80,11 @@ describe('ThemeProvider', () => {
     const user = userEvent.setup()
     render(<ThemeProvider><ThemeToggle /></ThemeProvider>)
     expect(icon).toHaveAttribute('href', '/brand/scout-favicon-dark.svg')
-    await user.click(screen.getByRole('button', { name: 'Light' }))
+    await user.click(screen.getByRole('button', { name: 'Theme: System' }))
     expect(icon).toHaveAttribute('href', '/brand/scout-favicon.svg')
-    await user.click(screen.getByRole('button', { name: 'Dark' }))
+    await user.click(screen.getByRole('button', { name: 'Theme: Light' }))
     expect(icon).toHaveAttribute('href', '/brand/scout-favicon-dark.svg')
-    await user.click(screen.getByRole('button', { name: 'System' }))
+    await user.click(screen.getByRole('button', { name: 'Theme: Dark' }))
     expect(icon).toHaveAttribute('href', '/brand/scout-favicon-dark.svg')
   })
 

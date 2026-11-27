@@ -46,8 +46,9 @@ export function CardTime({ at }: { at: string }) {
 export function PrLink({ url, number, label = `PR #${number}` }: { url: string; number: number; label?: string }) {
   return <><span aria-hidden className="mx-1 text-ink-muted">|</span><a href={url} target="_blank" rel="noreferrer" aria-label={label} title={label} onClick={(event) => event.stopPropagation()} className="inline-flex shrink-0 items-center gap-1.5 cursor-pointer rounded-md px-1 py-0.5 font-sans text-xs text-info-bd underline-offset-4 hover:bg-hover hover:underline focus-visible:bg-hover focus-visible:underline"><GitPullRequest aria-hidden className="size-3.5" /><span>#{number}</span></a></>
 }
-export function RepoName({ path }: { path: string }) {
-  return <span title={path} className="inline-flex items-center gap-1.5 text-(--tk-n)"><Folder aria-hidden className="size-3.5 shrink-0" />{path.split('/').filter(Boolean).at(-1)}</span>
+/** The repo's folder name; the full path (and `detail`, e.g. the session id) is its tooltip. */
+export function RepoName({ path, detail }: { path: string; detail?: string }) {
+  return <span title={detail ? `${path}\n${detail}` : path} className="inline-flex items-center gap-1.5 text-(--tk-n)"><Folder aria-hidden className="size-3.5 shrink-0" />{path.split('/').filter(Boolean).at(-1)}</span>
 }
 
 /**
@@ -66,7 +67,7 @@ export function LiveSessionCard({ session, onArchive, onDone, layout = 'grid', s
       onClick={() => navigate(href)}
       onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); navigate(href) } }}
       className="h-full cursor-pointer gap-3 p-4 transition-colors hover:bg-paper-2">
-      <CardIdentity title={session.title} tickets={session.tickets} kindLabel={showKind ? KIND_LABEL[session.kind ?? 'code-review'] : undefined} status={session.kind === 'pr-review' ? <PrReviewStatusMenu id={session.id} title={session.title} status={session.prStatus ?? 'in-progress'} /> : <SessionStatusLabel status={source.status} />} statusDetail={!isRun && <BranchChangedChip sessionBranch={session.repo.sessionBranch} current={session.repo.branch} />} />
+      <CardIdentity title={session.title} tickets={session.tickets} kindLabel={showKind ? KIND_LABEL[session.kind ?? 'code-review'] : undefined} status={session.kind === 'pr-review' ? <PrReviewStatusMenu id={session.id} title={session.title} status={session.prStatus ?? 'in-progress'} /> : <SessionStatusLabel status={source.status} kind={session.kind} />} statusDetail={!isRun && <BranchChangedChip sessionBranch={session.repo.sessionBranch} current={session.repo.branch} />} />
       <div className={cn('flex min-w-0 flex-col gap-3 border-t-fine border-line/30 pt-3', layout === 'list' && 'md:border-t-0 md:pt-0')}>
         {isRun ? <CardLine label="Scenario counts" className="text-xs font-medium">
           <span>{source.progress.total} scenarios</span><span className="text-ink-muted">|</span>
@@ -80,9 +81,9 @@ export function LiveSessionCard({ session, onArchive, onDone, layout = 'grid', s
       <div className={cn('mt-auto flex min-w-0 flex-col gap-3 border-t-fine border-line/30 pt-3', layout === 'list' && '-mt-2 border-t-0 pt-0')}>
 
         <div className="flex min-w-0 items-center gap-2 text-[11px] text-ink-muted">
-          <CardLine label="Session metadata" className="flex-1"><RepoName path={isRun ? session.run.repo : session.repo.path} /><span>·</span><CardTime at={session.updatedAt} /><span title={session.id} className="font-mono">· {session.id}</span></CardLine>
+          <CardLine label="Session metadata" className="flex-1"><RepoName path={isRun ? session.run.repo : session.repo.path} detail={session.id} /><span>·</span><CardTime at={session.updatedAt} /></CardLine>
           {onDone && <Button variant="ghost" size="icon-sm" title="Done: finished or merged" aria-label={`Mark ${session.title} as done`} onClick={(event) => { event.stopPropagation(); onDone(session) }} className="shrink-0 text-green shadow-none hover:text-green"><CircleCheck aria-hidden /></Button>}
-          <Button variant="ghost" size="icon-sm" title={isRun ? 'Archive test run' : 'Archive session'} aria-label={`Archive ${session.title}`} onClick={(event) => { event.stopPropagation(); onArchive(session) }} className="shrink-0 shadow-none"><Archive aria-hidden /></Button>
+          <Button variant="ghost" size="icon-sm" title={`Archive ${isRun ? 'test run' : session.kind === 'pr-review' ? 'PR review' : 'session'}`} aria-label={`Archive ${session.title}`} onClick={(event) => { event.stopPropagation(); onArchive(session) }} className="shrink-0 shadow-none"><Archive aria-hidden /></Button>
         </div>
       </div>
     </Panel>
@@ -102,7 +103,7 @@ export function ArchivedSessionCard({ session, onRestore, onDelete, kind = 'code
         {kind !== 'test-run' && <Branches base={session.repo.baseRef} current={session.repo.branch} />}
       </div>
       <div className={cn('mt-auto flex min-w-0 items-center gap-2 border-t-fine border-line/30 pt-3', layout === 'list' && '-mt-2 border-t-0 pt-0')}>
-        <CardLine label="Session metadata" className="flex-1 text-[11px] text-ink-muted"><RepoName path={session.repo.path} /><span>·</span><span title={`Created ${new Date(session.createdAt).toLocaleString()} · updated ${new Date(session.updatedAt).toLocaleString()}`}>{closedLabel} <CardTime at={session.archivedAt} /></span><span title={session.id} className="font-mono">· {session.id}</span></CardLine>
+        <CardLine label="Session metadata" className="flex-1 text-[11px] text-ink-muted"><RepoName path={session.repo.path} detail={session.id} /><span>·</span><span title={`Created ${new Date(session.createdAt).toLocaleString()} · updated ${new Date(session.updatedAt).toLocaleString()}`}>{closedLabel} <CardTime at={session.archivedAt} /></span></CardLine>
         <Button variant="ghost" size="icon-sm" onClick={() => onRestore(session)} title="Restore" aria-label={`Restore ${session.title}`} className="shrink-0 shadow-none"><ArchiveRestore aria-hidden /></Button>
         <Button variant="ghost" size="icon-sm" onClick={() => onDelete(session)} title="Delete permanently" aria-label={`Delete ${session.title}`} className="shrink-0 text-ink-muted hover:bg-red-solid hover:text-on-red"><Trash2 aria-hidden /></Button>
       </div>

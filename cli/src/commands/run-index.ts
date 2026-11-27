@@ -4,7 +4,7 @@ import path from 'node:path'
 import type { Command } from 'commander'
 import { INDEX_OWNERS, mergeRunIndex, readIndexFile, writeIndexFile, type IndexOwner } from './run-index-merge.ts'
 import { formatScan, scanRun } from './run-index-scan.ts'
-import { parseRunRef, TestRunIndexSchema, TEST_RUN_INDEX_FILE, type TestRunIndex } from '@scout/shared'
+import { parseRunRef, stepCaptureRefs, TestRunIndexSchema, TEST_RUN_INDEX_FILE, type TestRunIndex } from '@scout/shared'
 
 export interface RunIndexReport {
   /** Zod and alias problems; any entry makes the index invalid. */
@@ -42,6 +42,7 @@ function collectRefs(index: TestRunIndex): Map<string, string> {
     for (const items of [scenario.evidence.videos, scenario.evidence.screenshots, scenario.evidence.data]) {
       items.forEach((item) => add(item.path, where))
     }
+    stepCaptureRefs(scenario.steps).forEach((ref) => add(ref, where))
     scenario.logs.forEach((log) => add(log.path, where))
   }
   for (const bug of index.bugs ?? []) {

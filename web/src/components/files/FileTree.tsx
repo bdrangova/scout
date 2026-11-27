@@ -18,9 +18,6 @@ import { useFileTreeState } from './useFileTreeState'
 import { usePrFileFilter } from './usePrFileFilter'
 
 export interface FileTreeProps {
-  /** Folded down to the header. */
-  collapsed?: boolean
-  onToggleCollapsed?: () => void
   files: readonly TreeFile[]
   /** The files the review state belongs to (the full diff) when `files` is one scope's list. Defaults to `files`. */
   reviewFiles?: readonly TreeFile[]
@@ -32,7 +29,7 @@ export interface FileTreeProps {
  * The rail's Files block: the `Files · n` header with the one expand/collapse toggle, the filter
  * box, and the folder/file rows as one `tree` (see `useFileTreeState` for the keyboard handling).
  */
-export function FileTree({ files, reviewFiles = files, currentPath, onSelect, collapsed = false, onToggleCollapsed = () => {} }: FileTreeProps) {
+export function FileTree({ files, reviewFiles = files, currentPath, onSelect}: FileTreeProps) {
   const { fileReview, comments } = useReview()
   const listRef = useRef<HTMLDivElement>(null)
   const { fileCounts } = usePrComments()
@@ -83,13 +80,10 @@ export function FileTree({ files, reviewFiles = files, currentPath, onSelect, co
         shown={commented.active ? commented.items.length : undefined}
         allExpanded={state.allExpanded}
         disabled={state.filtering}
-        collapsed={collapsed}
-        onToggleCollapsed={onToggleCollapsed}
         onExpandAll={state.expandAll}
         onCollapseAll={state.collapseAll}
       />
-      {!collapsed && (
-        <>
+      <>
           {prFilter.threadCount > 0 && (
             <PrFileFilter total={files.length} threadCount={prFilter.threadCount} active={prFilter.active} onChange={prFilter.setActive} />
           )}
@@ -126,8 +120,7 @@ export function FileTree({ files, reviewFiles = files, currentPath, onSelect, co
               />
             ))}
           </div>}
-        </>
-      )}
+      </>
     </div>
   )
 }

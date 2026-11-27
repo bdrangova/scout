@@ -369,6 +369,7 @@ export function worktreeSummary(overrides: Partial<WorktreeSummary> & Pick<Workt
     appUrl: null,
     pr: null,
     sessions: { 'code-review': 0, 'pr-review': 0, 'test-run': 0 },
+    sessionIds: [],
     ...overrides,
   }
 }

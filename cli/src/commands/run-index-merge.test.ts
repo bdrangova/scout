@@ -48,6 +48,19 @@ describe('mergeRunIndex', () => {
     ])
   })
 
+  it('run: sets the mode, base and branch and keeps before / after captures when the plan is republished', () => {
+    const plan = merge('plan', { scenarios: [{ id: 'S1', title: 'One', order: 0, steps: [{ label: '1', action: 'a' }] }] }, null).index
+    const pair = { before: { image: 'run:scenarios/s1/captures/a-before.png' }, after: { image: 'run:scenarios/s1/captures/a-after.png', caption: 'fixed' } }
+    const run = merge('run', { mode: 'fix', base: 'master', branch: 'QI-1', scenarios: [{ id: 'S1', status: 'pass', steps: [{ result: 'pass', ...pair }] }] }, plan)
+    expect(run.errors).toEqual([])
+    expect(run.index).toMatchObject({ mode: 'fix', base: 'master', branch: 'QI-1' })
+    const again = merge('plan', { scenarios: [{ id: 'S1', title: 'One', order: 0, steps: [{ label: '1', action: 'a2' }] }] }, run.index)
+    const steps = (again.index?.['scenarios'] as { steps: unknown[] }[])[0]?.steps
+    expect(steps).toEqual([{ label: '1', action: 'a2', result: 'pass', ...pair }])
+    expect(again.index).toMatchObject({ mode: 'fix' })
+    expect(merge('data-setup', { mode: 'fix' }, null).errors[0]).toContain('cannot set mode')
+  })
+
   it('rejects keys the owner does not own and returns no index', () => {
     expect(merge('plan', { dataSetup: {} }, null).errors[0]).toContain('plan owner cannot set dataSetup')
     expect(merge('run', { scenarios: [{ id: 'S1', title: 'x', order: 1 }], title: 'T' }, null).errors.join('\n')).toContain('title')

@@ -12,9 +12,13 @@ export type Hotkey =
   | 'undo'
   | 'submitComment'
   | 'cancel'
-  | 'toggleMode'
+  | 'toggleSend'
   | 'toggleGrid'
+  | 'toggleDiagram'
+  | 'toggleFile'
   | 'toggleSidebar'
+  | 'toggleAppSidebar'
+  | 'toggleDock'
   | 'toggleMerges'
   | 'toggleNotes'
   | 'section1'
@@ -81,13 +85,25 @@ export function hotkeyFor(event: KeyLike): Hotkey | null {
       return 'cancel'
     case 's':
     case 'S':
-      return 'toggleMode'
+      return 'toggleSend'
     case 'g':
     case 'G':
       return 'toggleGrid'
+    case 'd':
+    case 'D':
+      return 'toggleDiagram'
+    case 'f':
+    case 'F':
+      return 'toggleFile'
     case 'b':
     case 'B':
       return 'toggleSidebar'
+    case 'w':
+    case 'W':
+      return 'toggleAppSidebar'
+    case 'e':
+    case 'E':
+      return 'toggleDock'
     case 'h':
     case 'H':
       return 'toggleMerges'
@@ -108,9 +124,11 @@ export function hotkeyFor(event: KeyLike): Hotkey | null {
       return 'section6'
     case 'j':
     case 'J':
+    case 'ArrowDown':
       return 'nextScenario'
     case 'k':
     case 'K':
+    case 'ArrowUp':
       return 'prevScenario'
     case 't':
     case 'T':

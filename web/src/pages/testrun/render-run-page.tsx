@@ -38,7 +38,7 @@ export async function renderRunPage(
             <ShellConfigProvider kind="test-run">
               <SidebarProvider>
                 <RailSlotProvider>
-                  <SessionBar onHelp={() => {}} />
+                  <SessionBar />
                   <Rail />
                   <main>{page}</main>
                   <Where />

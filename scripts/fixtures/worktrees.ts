@@ -9,7 +9,8 @@ import { publishReport } from '@scout/shared/pr-review/report'
 import { makePrReport } from '@scout/shared/testing/pr-review'
 import { writeJsonAtomic } from '../../cli/src/store.ts'
 import { BASE_REF, fixturesDir, git, makeManifest, storeDir, writeFiles, writeSessionFolder } from './common.ts'
-import { WORKTREE_CODE_REVIEW_SESSION_ID, WORKTREE_PR_REVIEW_SESSION_ID, WORKTREE_TEST_RUN_SESSION_ID } from './ids.ts'
+import { WORKTREE_CODE_REVIEW_SESSION_ID, WORKTREE_FIX_RUN_SESSION_ID, WORKTREE_PR_REVIEW_SESSION_ID, WORKTREE_TEST_RUN_SESSION_ID } from './ids.ts'
+import type { Media } from './media.ts'
 
 export const worktreesDir = path.join(storeDir, 'worktrees')
 
@@ -50,11 +51,14 @@ async function fixtureGithub(): Promise<GithubSettings> {
   return parsed.data
 }
 
-/** Creates the worktrees of `main` (the `clean-app` checkout), the two linked sessions and `config.json`. */
-export async function writeWorktrees(main: string, origin: string): Promise<WorktreeReport[]> {
+/** Creates the worktrees of `main` (the `clean-app` checkout), the linked sessions and `config.json`. */
+export async function writeWorktrees(main: string, origin: string, media: Media): Promise<WorktreeReport[]> {
   await mkdir(worktreesDir, { recursive: true })
   // A plain folder next to the worktrees: scanning ignores it (no `.git` file).
   await mkdir(path.join(worktreesDir, 'notes'), { recursive: true })
+  // The main checkout (`clean-app`) sits on its session branch, not the default one, with one uncommitted file: the pinned
+  // "main checkout" row of the Work page shows both.
+  await writeFiles(main, { 'scratch-notes.md': 'Try the export filters against the staging data.\n' })
 
   const exportFilters = await addWorktree(main, 'qi-15500-export-filters', 'qi-15500-export-filters')
   await commit(exportFilters, { 'src/export/filters.ts': 'export const filters = ["status", "owner"] as const\n' }, 'Add export filters')
@@ -76,7 +80,18 @@ export async function writeWorktrees(main: string, origin: string): Promise<Work
     createdAt: '2026-10-26T09:00:00.000Z',
     tickets: [{ key: 'QI-15531', url: null }],
   })
-  await writeSessionFolder(review, {})
+  // Two captures of its own, so the Evidence tab lists Captures and the linked Test runs side by side.
+  await writeSessionFolder(review, {
+    evidence: {
+      files: [{ file: 'trial-bar.png', from: media.png }, { file: 'upgrade-flow.webm', from: media.webm }],
+      index: {
+        items: [
+          { file: 'trial-bar.png', caption: 'Trial bar on the dashboard', description: 'Free plan with 7 days left.', order: 0 },
+          { file: 'upgrade-flow.webm', caption: 'Upgrade from the bar', description: 'Click Upgrade, pick a plan, see the confirmation.', order: 1 },
+        ],
+      },
+    },
+  })
 
   const run: TestRunManifest = {
     schemaVersion: SCHEMA_VERSION,
@@ -92,6 +107,17 @@ export async function writeWorktrees(main: string, origin: string): Promise<Work
   // The run folder lives in the session folder: the demo run with its plan and bugs copied inside.
   const runDir = await writeSessionFolder(run, {})
   await cp(path.join(fixturesDir, 'test-runs', 'demo', 'run'), runFolderOf(runDir), { recursive: true })
+
+  // A second run on the same branch, in mode `fix`: before / after captures per step (the Evidence tab's compare views).
+  const fixRun: TestRunManifest = {
+    ...run,
+    id: WORKTREE_FIX_RUN_SESSION_ID,
+    title: 'QI-15531: Trial bar polish, fix run',
+    createdAt: '2026-10-26T09:45:00.000Z',
+    updatedAt: '2026-10-26T09:45:00.000Z',
+  }
+  const fixDir = await writeSessionFolder(fixRun, {})
+  await cp(path.join(fixturesDir, 'test-runs', 'fix-run', 'run'), runFolderOf(fixDir), { recursive: true })
 
   const prReview = { ...makeManifest({
     id: WORKTREE_PR_REVIEW_SESSION_ID,
@@ -139,6 +165,6 @@ export async function writeWorktrees(main: string, origin: string): Promise<Work
   return [
     { path: exportFilters, branch: 'qi-15500-export-filters', covers: 'clean, 2 commits ahead' },
     { path: bulkArchive, branch: 'qi-15512-bulk-archive', covers: '1 commit ahead, a modified file and an untracked file (delete refused: dirty)' },
-    { path: polish, branch: 'qi-15531-trial-bar-polish', covers: `clean, 2 commits ahead, linked to ${WORKTREE_CODE_REVIEW_SESSION_ID}, ${WORKTREE_PR_REVIEW_SESSION_ID} and ${WORKTREE_TEST_RUN_SESSION_ID} (delete refused: sessions)` },
+    { path: polish, branch: 'qi-15531-trial-bar-polish', covers: `clean, 2 commits ahead, linked to ${WORKTREE_CODE_REVIEW_SESSION_ID} (two captures), ${WORKTREE_PR_REVIEW_SESSION_ID}, ${WORKTREE_TEST_RUN_SESSION_ID} and ${WORKTREE_FIX_RUN_SESSION_ID} (before / after) (delete refused: sessions)` },
   ]
 }

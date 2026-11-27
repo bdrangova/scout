@@ -254,14 +254,21 @@ describe('trust and the text an agent can read', () => {
     await writeFile(skillFile, '---\nallowed-tools: Bash(gh api *) Bash(npm run *) Bash(npx *)\n---\nold\n')
     const result = await installIntoRepo({ home, repo: target, claudeBin: null, pathDir: null, cliBundle: '/x/index.js', nodeBin: '/x/node' })
     expect(result.changes.find((c) => c.path === '.claude/skills/scout-pr-comments/SKILL.md')?.action).toBe('updated')
-    for (const file of [skillFile, path.join(target, '.claude', 'skills', 'scout-apply-review', 'SKILL.md')]) {
+    const applyFile = path.join(target, '.claude', 'skills', 'scout-apply-review', 'SKILL.md')
+    for (const file of [skillFile, applyFile]) {
       const tools = /^allowed-tools: (.*)$/m.exec(await readFile(file, 'utf8'))?.[1] ?? ''
       expect(tools).not.toContain('gh api')
+      expect(tools).not.toContain('pr-trust')
+      expect(tools).not.toContain('scout *')
     }
     const tools = /^allowed-tools: (.*)$/m.exec(await readFile(skillFile, 'utf8'))?.[1] ?? ''
-    expect(tools).not.toMatch(/npm run|npx|gh |Bash\(\*\)|scout \*/)
+    expect(tools).not.toMatch(/npm|npx|gh |git push|Bash\(\*\)|scout \*/)
     expect(tools).toContain('Bash(scout pr-resolve *)')
     expect(await readFile(skillFile, 'utf8')).toContain('<untrusted-github-comment>')
+    const applyText = await readFile(applyFile, 'utf8')
+    expect(applyText).toContain('never run `scout pr-trust`')
+    expect(applyText).toContain('/scout-pr-comments <sessionId>')
+    expect(applyText).not.toContain('--pr-comments')
   })
 
   it('withdraws a comment grant when the comment is edited, says so in the sync result, and pins legacy grants', async () => {

@@ -10,8 +10,8 @@ import { ThemeProvider } from '@/theme/ThemeProvider'
 import { SessionIndexRedirect } from './SessionIndexRedirect'
 
 function Page({ name }: { name: string }) {
-  const { pathname } = useLocation()
-  return <p>{`${name} page at ${pathname}`}</p>
+  const { pathname, search } = useLocation()
+  return <p>{`${name} page at ${pathname}${search}`}</p>
 }
 
 function renderIndex(review = reviewFixture(), detail: SessionDetail = sessionDetailFixture) {
@@ -30,7 +30,7 @@ function renderIndex(review = reviewFixture(), detail: SessionDetail = sessionDe
         <Routes>
           <Route path="/s/:id" element={<SessionLayout />}>
             <Route index element={<SessionIndexRedirect />} />
-            {['spec', 'extras', 'evidence', 'files', 'submit'].map((name) => (
+            {['spec', 'evidence', 'files'].map((name) => (
               <Route key={name} path={name} element={<Page name={name} />} />
             ))}
           </Route>
@@ -44,20 +44,21 @@ describe('SessionIndexRedirect', () => {
   beforeEach(() => window.localStorage.clear())
   afterAll(() => vi.unstubAllGlobals())
 
-  it('opens an untouched session on its first section with content, replacing the index entry', async () => {
+  it('opens an untouched session on its files, replacing the index entry', async () => {
     renderIndex()
-    expect(await screen.findByText(`spec page at /s/${SESSION_ID}/spec`)).toBeInTheDocument()
+    expect(await screen.findByText(`files page at /s/${SESSION_ID}/files`)).toBeInTheDocument()
   })
 
   it('waits for the review before choosing (no other page shows first)', async () => {
     renderIndex(reviewFixture({ comments: [commentFixture('c1', { kind: 'extra', ref: 'architecture.md' }, 'x')], nextCommentId: 2 }))
     expect(screen.queryByText(/ page at /)).not.toBeInTheDocument()
-    expect(await screen.findByText(`extras page at /s/${SESSION_ID}/extras`)).toBeInTheDocument()
+    expect(await screen.findByText(`files page at /s/${SESSION_ID}/files`)).toBeInTheDocument()
     expect(screen.queryByText(/^spec page/)).not.toBeInTheDocument()
   })
 
-  it('opens files for a session with no spec, extras or evidence', async () => {
-    renderIndex(reviewFixture(), { ...sessionDetailFixture, spec: [], extras: [], evidence: [] })
-    expect(await screen.findByText(`files page at /s/${SESSION_ID}/files`)).toBeInTheDocument()
+  it('opens the Changes tab with the Send sheet open once every file is approved', async () => {
+    const files = Object.fromEntries(sessionDetailFixture.tree.files.map((file) => [file.path, { verdict: 'approved' as const, fingerprint: file.fingerprint, viewed: true }]))
+    renderIndex(reviewFixture({ files }))
+    expect(await screen.findByText(`files page at /s/${SESSION_ID}/files?send=1`)).toBeInTheDocument()
   })
 })

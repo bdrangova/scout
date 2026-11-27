@@ -19,13 +19,12 @@ function renderPanel(detail = sessionDetailFixture) {
 }
 
 describe('ReviewComplete', () => {
-  it('links to the filled sections with their counts and to Submit, and hides the view behind it', () => {
+  it('links to the filled sections with their counts and to Send, and hides the view behind it', () => {
     renderPanel()
     expect(screen.getByRole('heading', { level: 2, name: 'Review complete' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Evidence 2' })).toHaveAttribute('href', `/s/${SESSION_ID}/evidence`)
-    expect(screen.getByRole('link', { name: 'Spec 1' })).toHaveAttribute('href', `/s/${SESSION_ID}/spec`)
-    expect(screen.getByRole('link', { name: 'Extras 1' })).toHaveAttribute('href', `/s/${SESSION_ID}/extras`)
-    expect(screen.getByRole('link', { name: 'Submit' })).toHaveAttribute('href', `/s/${SESSION_ID}/submit`)
+    expect(screen.getByRole('link', { name: 'Spec 2' })).toHaveAttribute('href', `/s/${SESSION_ID}/spec`)
+    expect(screen.getByRole('link', { name: 'Send' })).toHaveAttribute('href', `/s/${SESSION_ID}/files?send=1`)
     // Icon-first: the word is the tooltip, the count is what shows.
     expect(screen.getByRole('link', { name: 'Evidence 2' })).toHaveAttribute('title', 'Evidence')
     expect(screen.getByRole('link', { name: 'Evidence 2' })).toHaveTextContent('2')
@@ -38,12 +37,11 @@ describe('ReviewComplete', () => {
     expect(backdrop?.closest('[data-review-complete]')).not.toBeNull()
   })
 
-  it('skips the empty sections and calls back from "Back to files"', () => {
+  it('skips the empty sections and calls back from "Back to changes"', () => {
     const onBack = renderPanel({ ...sessionDetailFixture, evidence: [], extras: [] })
     expect(screen.queryByRole('link', { name: /^Evidence/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /^Extras/ })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Spec 1' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Back to files' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to changes' }))
     expect(onBack).toHaveBeenCalledOnce()
   })
 })

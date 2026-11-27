@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tag } from '@/components/ui/tag'
 import { parseRepoInput, teamIdFromName } from '@/lib/github'
+import { Hint } from '@/components/ui/hint'
 
 interface ChipsEditorProps {
   label: string
@@ -45,7 +46,9 @@ function ChipsEditor({ label, noun, items, parse, invalid, placeholder, onChange
             <li key={item}>
               <Tag mono className="gap-1 pr-0.5">
                 {item}
-                <button type="button" title={`Remove ${item}`} aria-label={`Remove ${item}`} onClick={() => onChange(items.filter((candidate) => candidate !== item))} className="inline-flex size-4 cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent p-0 text-ink-muted hover:bg-hover hover:text-ink"><X aria-hidden /></button>
+                <Hint label={`Remove ${item}`}>
+                  <button type="button" aria-label={`Remove ${item}`} onClick={() => onChange(items.filter((candidate) => candidate !== item))} className="inline-flex size-4 cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent p-0 text-ink-muted hover:bg-hover hover:text-ink"><X aria-hidden /></button>
+                </Hint>
               </Tag>
             </li>
           ))}

@@ -8,6 +8,8 @@ export interface FileBoxInfo {
   verdict: Verdict
   /** Scout's one-line summary of the file from the journal. */
   summary: string | null
+  /** Live agent notes on the file. */
+  notes: number
   /** Position in the diagram's reading order (1-based). */
   order: number | null
   /** How many changed files import this one. */
@@ -40,6 +42,8 @@ export interface DescribeInput {
   treeFiles: readonly TreeFile[]
   verdictOf: (file: TreeFile) => Verdict
   summaryOf: (path: string) => string | null
+  /** Live agent notes on a file (default: none). */
+  notesOf?: (path: string) => number
   /** Open comments on a file (default: none). */
   commentsOf?: (path: string) => number
   /** The purpose of the package at `dir` (agent groupings); default: none. */
@@ -51,7 +55,7 @@ function baseName(path: string): string {
 }
 
 /** Everything the boxes of a diagram display, computed once per diagram and review state. */
-export function describeBoxes({ diagram, blueprint, treeFiles, verdictOf, summaryOf, commentsOf = () => 0, purposeOf = () => null }: DescribeInput): Map<string, BoxInfo> {
+export function describeBoxes({ diagram, blueprint, treeFiles, verdictOf, summaryOf, notesOf = () => 0, commentsOf = () => 0, purposeOf = () => null }: DescribeInput): Map<string, BoxInfo> {
   const treeByPath = new Map(treeFiles.map((file) => [file.path, file]))
   const fileByPath = new Map(blueprint.files.map((file) => [file.path, file]))
   const importers = new Map<string, number>()
@@ -85,6 +89,7 @@ export function describeBoxes({ diagram, blueprint, treeFiles, verdictOf, summar
               tree: treeByPath.get(path) ?? null,
               verdict: verdicts[0] ?? 'none',
               summary: summaryOf(path),
+              notes: notesOf(path),
               order: order.get(path) ?? null,
               importers: importers.get(path) ?? 0,
               related: file !== null && (file.imports.length > 0 || (importers.get(path) ?? 0) > 0),

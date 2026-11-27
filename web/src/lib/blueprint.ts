@@ -21,19 +21,20 @@ import {
   type PutBlueprintLayoutRequest,
   type PutBlueprintLayoutResponse,
 } from '@scout/shared'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { apiGet, apiPut } from './api'
-import { useAsync } from './hooks'
+import { preloadKept, useKeptAsync } from './hooks'
+import { MODE_PARAM } from './mode'
 import { useStoreEvents } from './useStoreEvents'
 
-/** `?file=<path>` on the Blueprint page: the file whose card is open in the overlay. */
+/** `?file=<path>` next to `?sel=` on the Diagram view: the file whose card is open in the picked files' overlay. */
 export const BLUEPRINT_FILE_PARAM = 'file'
-/** `?sel=<key>` on the Blueprint page next to `?file=`: the overlay's cards are the files picked in select mode, saved in sessionStorage under that key. */
+/** `?sel=<key>` on the Diagram view next to `?file=`: the overlay's cards are the files picked in select mode, saved in sessionStorage under that key. */
 export const BLUEPRINT_SELECTION_PARAM = 'sel'
-/** `?at=<diagram id>` on the Blueprint page: the diagram shown; absent = the whole change. */
+/** `?at=<diagram id>` on the Diagram view: the diagram shown; absent = the whole change. */
 export const BLUEPRINT_AT_PARAM = 'at'
 
-/** `?view=feature|layer|priority` on the Blueprint page: how the change is grouped; absent = by folder. */
+/** `?view=feature|layer|priority` on the Diagram view: how the change is grouped; absent = by folder. */
 export const BLUEPRINT_VIEW_PARAM = 'view'
 
 /** `folders` is Scout's own tree; the others are the agent's groupings. */
@@ -57,7 +58,7 @@ export function blueprintViewRoot(view: BlueprintView): string {
 
 /** The command that has the session's agent group the change; the page copies it, Scout starts no agent. */
 export function blueprintGroupsCommand(sessionId: string, type: BlueprintGroupingType): string {
-  return `/scout-blueprint-groups ${sessionId} ${type}`
+  return `/scout-development-review groups ${sessionId} ${type}`
 }
 
 export function blueprintPath(sessionId: string): string {
@@ -73,23 +74,30 @@ export function blueprintLayoutPath(sessionId: string): string {
 }
 
 /**
- * The query of the Blueprint page opened on `diagram` (empty for the whole change or a view's root).
+ * The query of the Changes page's Diagram view opened on `diagram` (the whole change or a view's root need no `at`).
  * A group diagram names its own view; around-a-file diagrams keep `view` (the one the reader came from); folders need none.
  */
 export function blueprintSearch(diagram?: string | null, view: BlueprintView = 'folders'): string {
-  const params = new URLSearchParams()
+  const params = new URLSearchParams({ [MODE_PARAM]: 'diagram' })
   const grouping = groupingOfDiagram(diagram ?? null)
   const around = parseBlueprintDiagramId(diagram)?.type === 'around'
   const shown = grouping ?? (around ? view : 'folders')
   if (diagram && diagram !== BLUEPRINT_ROOT_DIAGRAM && diagram !== blueprintViewRoot(shown)) params.set(BLUEPRINT_AT_PARAM, diagram)
   if (shown !== 'folders') params.set(BLUEPRINT_VIEW_PARAM, shown)
-  const query = params.toString()
-  return query === '' ? '' : `?${query}`
+  return `?${params.toString()}`
 }
 
-/** The Blueprint page of a code-review or PR-review session, opened on `diagram` (the whole change when absent). */
+/** The Changes page's Diagram view of a code-review or PR-review session, opened on `diagram` (the whole change when absent). */
 export function blueprintRoute(sessionId: string, diagram?: string | null, view: BlueprintView = 'folders'): string {
-  return `/s/${encodeURIComponent(sessionId)}/blueprint${blueprintSearch(diagram, view)}`
+  return `/s/${encodeURIComponent(sessionId)}/files${blueprintSearch(diagram, view)}`
+}
+
+/** `current` moved to `diagram`: the diagram's own params (`at`, `view`, the open cards) are replaced, everything else (the commit scope, filters) stays. */
+export function diagramSearch(current: URLSearchParams, diagram: string | null, view: BlueprintView): string {
+  const next = new URLSearchParams(current)
+  for (const name of [BLUEPRINT_AT_PARAM, BLUEPRINT_VIEW_PARAM, BLUEPRINT_FILE_PARAM, BLUEPRINT_SELECTION_PARAM]) next.delete(name)
+  for (const [name, value] of new URLSearchParams(blueprintSearch(diagram, view))) next.set(name, value)
+  return `?${next.toString()}`
 }
 
 function selectionStorageKey(sessionId: string, key: string): string {
@@ -150,7 +158,7 @@ export interface BlueprintGroupsState {
 
 /** `GET /api/sessions/:id/blueprint/groups`, refetched when the agent saved a grouping. `enabled: false` skips the request. */
 export function useBlueprintGroups(sessionId: string, enabled = true): BlueprintGroupsState {
-  const state = useAsync(enabled ? `blueprint-groups:${sessionId}` : null, () => apiGet<BlueprintGroupsResponse>(blueprintGroupsPath(sessionId)))
+  const state = useKeptAsync(enabled ? `blueprint-groups:${sessionId}` : null, () => apiGet<BlueprintGroupsResponse>(blueprintGroupsPath(sessionId)))
   const { reload } = state
   useStoreEvents({
     'blueprint-groups.updated': (event) => {
@@ -166,7 +174,7 @@ export function useBlueprintGroups(sessionId: string, enabled = true): Blueprint
  * `withGroups` also loads the agent's groupings (code reviews only) and turns them into `groupTrees` over the files changed now.
  */
 export function useBlueprint(sessionId: string, enabled = true, withGroups = false): BlueprintState {
-  const state = useAsync(enabled ? `blueprint:${sessionId}` : null, () => apiGet<BlueprintResponse>(blueprintPath(sessionId)))
+  const state = useKeptAsync(enabled ? `blueprint:${sessionId}` : null, () => apiGet<BlueprintResponse>(blueprintPath(sessionId)))
   const groupsState = useBlueprintGroups(sessionId, enabled && withGroups)
   const { reload } = state
   const fingerprint = state.data?.blueprint?.fingerprint
@@ -205,6 +213,16 @@ export function blueprintDiagramOf(state: Pick<BlueprintState, 'blueprint' | 'ro
   return tree ? buildBlueprintDiagram(state.blueprint, tree.root, ref) : null
 }
 
+/** Loads what the Diagram view shows (the analysis, the agent's groupings, the saved arrangement) when a session opens, so the first visit to the Diagram has no loading state. */
+export function useBlueprintPreload(sessionId: string, enabled = true): void {
+  useEffect(() => {
+    if (!enabled) return
+    preloadKept(`blueprint:${sessionId}`, () => apiGet<BlueprintResponse>(blueprintPath(sessionId)))
+    preloadKept(`blueprint-groups:${sessionId}`, () => apiGet<BlueprintGroupsResponse>(blueprintGroupsPath(sessionId)))
+    preloadKept(`blueprint-layout:${sessionId}`, () => apiGet<BlueprintLayoutResponse>(blueprintLayoutPath(sessionId)))
+  }, [sessionId, enabled])
+}
+
 export interface BlueprintLayoutState {
   /** Null until loaded, and when nothing was arranged yet. */
   layout: BlueprintLayout | null
@@ -215,7 +233,7 @@ export interface BlueprintLayoutState {
 
 /** `GET` / `PUT /api/sessions/:id/blueprint/layout`; refetched when another tab or tool changed the file. */
 export function useBlueprintLayout(sessionId: string): BlueprintLayoutState {
-  const state = useAsync(`blueprint-layout:${sessionId}`, () => apiGet<BlueprintLayoutResponse>(blueprintLayoutPath(sessionId)))
+  const state = useKeptAsync(`blueprint-layout:${sessionId}`, () => apiGet<BlueprintLayoutResponse>(blueprintLayoutPath(sessionId)))
   const { reload } = state
   useStoreEvents({
     'blueprint-layout.updated': (event) => {

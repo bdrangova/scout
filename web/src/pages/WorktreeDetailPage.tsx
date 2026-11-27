@@ -6,23 +6,22 @@ import type { WorktreeDetail } from '@scout/shared'
 import { CopyButton } from '@/components/common/CopyButton'
 import { Eyebrow } from '@/components/common/Eyebrow'
 import { RefreshButton } from '@/components/common/RefreshButton'
-import { ShortcutHelp } from '@/components/common/ShortcutHelp'
 import { BranchPair, BranchRef } from '@/components/common/BranchRef'
 import { TicketStrip } from '@/components/session/TicketStrip'
 import { LiveSessionCard } from '@/components/sessions/SessionCards'
 import { ErrorState, ListNote, LoadingState } from '@/components/sessions/SessionListStates'
-import { SessionLayoutToggle } from '@/components/sessions/SessionLayoutToggle'
-import { SESSION_CARD_GRID, useSessionListLayout } from '@/components/sessions/session-list-layout'
 import { SessionsBar } from '@/components/sessions/SessionsBar'
 import { Button, buttonVariants } from '@/components/ui/button'
+import { NotFoundState } from '@/components/common/NotFoundState'
 import { DeleteWorktreeDialog } from '@/components/worktrees/DeleteWorktreeDialog'
-import { StartSessionPanels } from '@/components/worktrees/StartSessionPanels'
+import { StartMenu } from '@/components/worktrees/StartMenu'
 import { WorktreeStats } from '@/components/worktrees/WorktreeStats'
 import { useWorktree } from '@/hooks/useWorktrees'
+import { ApiRequestError } from '@/lib/api'
 import { archiveErrorMessage, archiveSession, unarchiveSession } from '@/lib/archive'
 import { AppLink } from '@/components/worktrees/AppLink'
-import { worktreeTabTitle, useDocumentTitle } from '@/lib/document-title'
-import { otherKindRoute, WORKTREES_ROUTE } from '@/lib/paths'
+import { workItemTabTitle, useDocumentTitle } from '@/lib/document-title'
+import { otherKindRoute, WORK_ROUTE } from '@/lib/paths'
 import { isLiveSummary, type LiveSummary } from '@/lib/session-status'
 import { useHotkeys } from '@/lib/useHotkeys'
 import { cn } from '@/lib/utils'
@@ -33,14 +32,17 @@ function Heading({ worktree, onDelete }: { worktree: WorktreeDetail; onDelete: (
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="m-0 min-w-0 text-[26px] leading-[1.1] font-bold tracking-[-.01em] break-words">{worktree.name}</h1>
         {worktree.ticket && <TicketStrip tickets={[{ key: worktree.ticket, url: null }]} />}
-        <Button variant="reject" size="sm" onClick={onDelete} className="ml-auto"><Trash2 aria-hidden />Delete worktree</Button>
+        <div className="ml-auto flex items-center gap-2.5">
+          <StartMenu folder={worktree.name} />
+          <Button variant="reject" size="sm" onClick={onDelete}><Trash2 aria-hidden />Delete worktree</Button>
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {worktree.baseRef ? <BranchPair baseRef={worktree.baseRef} branch={worktree.branch} /> : <BranchRef name={worktree.branch} />}
         <WorktreeStats worktree={worktree} />
       </div>
-      <div className="flex min-w-0 items-center gap-1.5 text-xs text-ink-muted">
-        <code className="min-w-0 truncate font-mono" title={worktree.path}>{worktree.path}</code>
+      <div className="flex min-w-0 items-center gap-1 text-xs text-ink-muted">
+        <code title={worktree.path} className="min-w-0 truncate font-mono">{worktree.path}</code>
         <CopyButton value={worktree.path} label="path" />
       </div>
       {worktree.appUrl && <AppLink url={worktree.appUrl} className="-ml-1 self-start" />}
@@ -48,22 +50,20 @@ function Heading({ worktree, onDelete }: { worktree: WorktreeDetail; onDelete: (
   )
 }
 
-/** `/w/:id`: one worktree, how to start sessions in it, and its live sessions. */
+/** `/w/:id`: one work item (a worktree): the Start menu for a new session in it, and its live sessions. */
 export function WorktreeDetailPage() {
   const { id } = useParams()
   const { worktree, busy, error, reload } = useWorktree(id)
-  const { layout, setLayout } = useSessionListLayout()
   const navigate = useNavigate()
-  const [helpOpen, setHelpOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  useDocumentTitle(worktree ? worktreeTabTitle(worktree.name) : null)
-  useHotkeys({ toggleKind: () => navigate(otherKindRoute('worktrees')) })
+  useDocumentTitle(worktree ? workItemTabTitle(worktree.name) : null)
+  useHotkeys({ toggleKind: () => navigate(otherKindRoute('work')) })
 
   async function archive(session: LiveSummary) {
     try {
       await archiveSession(session.id)
       reload()
-      toast.success('Session archived', {
+      toast('Session archived', {
         description: session.title,
         duration: 10_000,
         action: {
@@ -74,7 +74,7 @@ export function WorktreeDetailPage() {
         },
       })
     } catch (err) {
-      toast.error(archiveErrorMessage(err))
+      toast.error("Couldn't archive the session", { description: archiveErrorMessage(err) })
     }
   }
 
@@ -82,48 +82,43 @@ export function WorktreeDetailPage() {
 
   return (
     <div data-page="worktree-detail" className="flex min-h-screen flex-col">
-      <SessionsBar kind="worktrees" onHelp={() => setHelpOpen((open) => !open)} />
+      <SessionsBar />
 
       <main className="flex flex-1 flex-col px-6 pt-7 pb-14">
         <div className="mx-auto flex w-full max-w-[1300px] flex-col gap-6">
-          <Link to={WORKTREES_ROUTE} className={cn(buttonVariants({ size: 'sm' }), 'self-start')}>
+          <Link to={WORK_ROUTE} className={cn(buttonVariants({ size: 'sm' }), 'self-start')}>
             <ChevronLeft aria-hidden />
-            Worktrees
+            Work
           </Link>
 
-          {error && !worktree ? (
-            <ErrorState message={`Couldn't load the worktree: ${error.message}`} onRetry={reload} />
+          {error instanceof ApiRequestError && error.status === 404 && !worktree ? (
+            <NotFoundState title="This work item isn't here any more" backTo={WORK_ROUTE} backLabel="Work" />
+          ) : error && !worktree ? (
+            <ErrorState message={`Couldn't load the work item: ${error.message}`} onRetry={reload} />
           ) : !worktree ? (
-            <LoadingState label="Loading worktree…" />
+            <LoadingState label="Loading work item…" />
           ) : (
             <>
               <Heading worktree={worktree} onDelete={() => setDeleting(true)} />
-
-              <section aria-label="Start a session" className="flex flex-col gap-3">
-                <Eyebrow as="h2">Start a session</Eyebrow>
-                <StartSessionPanels />
-              </section>
 
               <section aria-label="Sessions" className="flex flex-col gap-3">
                 <div className="flex items-center gap-3">
                   <Eyebrow as="h2">Sessions</Eyebrow>
                   <div className="ml-auto flex items-center gap-3">
-                    <RefreshButton busy={busy} label="Refresh worktree" onClick={reload} />
-                    <SessionLayoutToggle layout={layout} onLayout={setLayout} />
+                    <RefreshButton busy={busy} label="Refresh work item" onClick={reload} />
                   </div>
                 </div>
-                <ul aria-label="Linked sessions" className={cn('m-0 list-none p-0', layout === 'grid' ? SESSION_CARD_GRID : 'flex flex-col gap-3.5')}>
-                  {sessions.map((item) => <LiveSessionCard key={item.id} session={item} layout={layout} showKind onArchive={archive} />)}
-                  {sessions.length === 0 && <ListNote>No sessions for this worktree yet.</ListNote>}
+                <ul aria-label="Linked sessions" className="m-0 flex list-none flex-col gap-3.5 p-0">
+                  {sessions.map((item) => <LiveSessionCard key={item.id} session={item} layout="list" showKind onArchive={archive} />)}
+                  {sessions.length === 0 && <ListNote>No sessions for this work item yet.</ListNote>}
                 </ul>
               </section>
 
-              {deleting && <DeleteWorktreeDialog worktree={worktree} onClose={() => setDeleting(false)} onDeleted={() => navigate(WORKTREES_ROUTE)} />}
+              {deleting && <DeleteWorktreeDialog worktree={worktree} onClose={() => setDeleting(false)} onDeleted={() => navigate(WORK_ROUTE)} />}
             </>
           )}
         </div>
       </main>
-      <ShortcutHelp open={helpOpen} onOpenChange={setHelpOpen} />
     </div>
   )
 }

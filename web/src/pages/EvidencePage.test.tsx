@@ -26,7 +26,8 @@ vi.mock('media-chrome/react', () => {
 })
 
 function LocationProbe() {
-  return <output data-testid="location">{useLocation().pathname}</output>
+  const { pathname, search } = useLocation()
+  return <output data-testid="location">{pathname + search}</output>
 }
 
 function renderEvidence(initialPath: string, response = reviewResponseFixture()) {
@@ -64,15 +65,19 @@ describe('EvidencePage', () => {
     vi.unstubAllGlobals()
   })
 
-  it('renders the item named in the URL, with the header counts and position', async () => {
+  it('renders the item named in the URL using the whole area, with the position in the toolbar', async () => {
     renderEvidence(`/s/${SESSION_ID}/evidence/dismiss.webm`)
     const card = await screen.findByRole('article', { name: E2?.caption })
     expect(within(card).getByTestId('video-player')).toBeInTheDocument()
     expect(card.querySelector('video')).toHaveAttribute('src', `/api/sessions/${SESSION_ID}/evidence/dismiss.webm`)
     expect(within(card).getByText('Click the close button and reload.')).toBeInTheDocument()
-    // The header lists what is there; the item count lives on the Evidence tab, and "0 comments" is not shown.
-    expect(screen.getByRole('group', { name: '1 screenshot · 1 recording' })).toBeInTheDocument()
-    expect(screen.getByText('2 / 2')).toBeInTheDocument()
+    const toolbar = screen.getByRole('toolbar', { name: 'Evidence' })
+    expect(within(toolbar).getByText('2 / 2')).toBeInTheDocument()
+    expect(within(toolbar).getByRole('button', { name: 'Full' })).toHaveAttribute('aria-pressed', 'true')
+    // One media, no thumbnail strip and no permanent comments column.
+    expect(screen.queryByRole('list', { name: 'Evidence thumbnails' })).not.toBeInTheDocument()
+    expect(within(card).queryByRole('complementary')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^Comments/ })).not.toBeInTheDocument()
   })
 
   it('defaults to the first item and → moves to the next one, updating the URL', async () => {
@@ -87,7 +92,7 @@ describe('EvidencePage', () => {
     expect(await screen.findByText('1 / 2')).toBeInTheDocument()
   })
 
-  it('lists only the open comments (keyed by the evidence path) until "Show 1 resolved" is clicked', async () => {
+  it('shows the comments column only for an item that has comments, open ones first, resolved on demand', async () => {
     const review = reviewFixture({
       comments: [
         commentFixture('c1', { kind: 'evidence', ref: 'trial-bar.png' }, 'Badge overlaps the avatar.'),
@@ -102,23 +107,67 @@ describe('EvidencePage', () => {
     expect(await within(card).findByText('Badge overlaps the avatar.')).toBeInTheDocument()
     expect(within(card).queryByText('Old spacing issue.')).not.toBeInTheDocument()
     expect(within(card).queryByText('On the other item.')).not.toBeInTheDocument()
-    expect(screen.getByRole('group', { name: '1 screenshot · 1 recording · 2 open comments' })).toBeInTheDocument()
     expect(within(card).queryByText('No comments yet.')).not.toBeInTheDocument()
+    // The comments exist, the composer does not: one entry, the toolbar's Comment button.
+    expect(within(card).queryByRole('textbox')).not.toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Comment on trial-bar.png' })).not.toBeInTheDocument()
     await userEvent.setup().click(within(card).getByRole('button', { name: 'Show 1 resolved' }))
     expect(within(card).getByText('Old spacing issue.')).toBeInTheDocument()
     expect(within(card).getByText('Fixed the padding.')).toBeInTheDocument()
   })
 
-  it('saves a new comment with the evidence path as its ref', async () => {
+  it('opens the composer from the toolbar button and saves a comment with the evidence path as its ref', async () => {
     const api = renderEvidence(`/s/${SESSION_ID}/evidence/trial-bar.png`)
     const card = await screen.findByRole('article', { name: E1?.caption })
     const user = userEvent.setup()
-    // The box starts folded as a "Leave a comment…" row and opens on click.
-    expect(within(card).queryByRole('textbox', { name: 'Comment on trial-bar.png' })).not.toBeInTheDocument()
-    await user.click(within(card).getByRole('button', { name: 'Comment on trial-bar.png' }))
-    await user.type(within(card).getByRole('textbox', { name: 'Comment on trial-bar.png' }), 'Looks right.')
+    expect(screen.queryByRole('textbox', { name: 'Comment on trial-bar.png' })).not.toBeInTheDocument()
+    await user.click(within(screen.getByRole('toolbar', { name: 'Evidence' })).getByRole('button', { name: 'Comment C' }))
+    const box = await screen.findByRole('textbox', { name: 'Comment on trial-bar.png' })
+    expect(box).toHaveFocus()
+    await user.type(box, 'Looks right.')
     await user.click(within(card).getByRole('button', { name: 'Comment' }))
     await waitFor(() => expect(api.puts.at(-1)?.review.comments[0]?.target).toEqual({ kind: 'evidence', ref: 'trial-bar.png' }), { timeout: 1500 })
+    expect(screen.queryByRole('textbox', { name: 'Comment on trial-bar.png' })).not.toBeInTheDocument()
+  })
+
+  it('opens the composer with C and closes it again with Esc, taking the empty column with it', async () => {
+    renderEvidence(`/s/${SESSION_ID}/evidence/trial-bar.png`)
+    const card = await screen.findByRole('article', { name: E1?.caption })
+    fireEvent.keyDown(window, { key: 'c' })
+    const box = await screen.findByRole('textbox', { name: 'Comment on trial-bar.png' })
+    expect(within(card).getByRole('complementary')).toBeInTheDocument()
+    fireEvent.keyDown(box, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Comment on trial-bar.png' })).not.toBeInTheDocument())
+    expect(within(card).queryByRole('complementary')).not.toBeInTheDocument()
+  })
+
+  it('Grid is a contact sheet: a play badge on the video, a comment mark, and a click opens that item in Full', async () => {
+    const review = reviewFixture({
+      comments: [commentFixture('c1', { kind: 'evidence', ref: 'dismiss.webm' }, 'On the recording.')],
+      nextCommentId: 2,
+    })
+    renderEvidence(`/s/${SESSION_ID}/evidence/trial-bar.png?mode=grid`, reviewResponseFixture(review))
+    const grid = await screen.findByRole('list', { name: 'All evidence' })
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
+    expect(within(grid).getAllByRole('listitem')).toHaveLength(2)
+    const video = within(grid).getByRole('button', { name: 'Open dismiss.webm' })
+    expect(video.querySelector('[data-slot="play-badge"]')).not.toBeNull()
+    expect(video.querySelector('[data-slot="comment-mark"]')).toHaveTextContent('1')
+    expect(within(grid).getByRole('button', { name: 'Open trial-bar.png' }).querySelector('[data-slot="play-badge"]')).toBeNull()
+    await userEvent.setup().click(video)
+    expect(await screen.findByRole('article', { name: E2?.caption })).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent(`/s/${SESSION_ID}/evidence/dismiss.webm`)
+    expect(screen.getByTestId('location')).not.toHaveTextContent('mode=grid')
+  })
+
+  it('G flips between Grid and Full and keeps the item', async () => {
+    renderEvidence(`/s/${SESSION_ID}/evidence/dismiss.webm`)
+    await screen.findByRole('article', { name: E2?.caption })
+    fireEvent.keyDown(window, { key: 'g' })
+    await screen.findByRole('list', { name: 'All evidence' })
+    expect(screen.getByTestId('location')).toHaveTextContent(`/s/${SESSION_ID}/evidence/dismiss.webm?mode=grid`)
+    fireEvent.keyDown(window, { key: 'g' })
+    expect(await screen.findByRole('article', { name: E2?.caption })).toBeInTheDocument()
   })
 
   it('shows the empty state when the evidence folder has nothing', async () => {
@@ -141,6 +190,6 @@ describe('EvidencePage', () => {
     )
     expect(await screen.findByRole('heading', { level: 1, name: 'Evidence' })).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('No evidence')
-    expect(screen.queryByRole('region', { name: 'Evidence' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('toolbar', { name: 'Evidence' })).not.toBeInTheDocument()
   })
 })

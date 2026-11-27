@@ -1,6 +1,6 @@
 import { ScoutMascot } from '@/components/brand/Scout'
 import type { CodeReviewDetail } from '@scout/shared'
-import { ArrowLeftIcon, FileTextIcon, ImageIcon, PackageIcon, SendIcon, type LucideIcon } from 'lucide-react'
+import { ArrowLeftIcon, CopyIcon, FileTextIcon, ImageIcon, SendIcon, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -9,27 +9,28 @@ import { Panel, PanelBody, PanelHeader, PanelTitle } from '@/components/ui/panel
 
 export interface ReviewCompleteProps {
   sessionId: string
+  /** A PR review only copies its comments: the end panel offers "Copy review comments", not Send. */
+  copyOnly?: boolean
   /** The section counts, as the header tabs show them; an empty section gets no button. */
   detail: Pick<CodeReviewDetail, 'evidence' | 'spec' | 'extras'>
-  /** Leave the end state and return to the files. */
+  /** Leave the end state and return to the changes. */
   onBack: () => void
   /** The current view (cards, list or grid), kept behind the panel, blurred and inert. */
   children: ReactNode
 }
 
-const SECTIONS: readonly { to: 'evidence' | 'spec' | 'extras'; label: string; icon: LucideIcon }[] = [
+const SECTIONS: readonly { to: 'evidence' | 'spec'; label: string; icon: LucideIcon }[] = [
   { to: 'evidence', label: 'Evidence', icon: ImageIcon },
   { to: 'spec', label: 'Spec', icon: FileTextIcon },
-  { to: 'extras', label: 'Extras', icon: PackageIcon },
 ]
 
 /**
  * The end of the review: the view stays on screen but blurred and out of reach (inert, hidden
- * from assistive tech), under a centered panel that leads to the other sections, Submit first.
+ * from assistive tech), under a centered panel that leads to the other sections, Send first.
  */
-export function ReviewComplete({ sessionId, detail, onBack, children }: ReviewCompleteProps) {
+export function ReviewComplete({ sessionId, copyOnly = false, detail, onBack, children }: ReviewCompleteProps) {
   const base = `/s/${encodeURIComponent(sessionId)}`
-  const sections = SECTIONS.map((section) => ({ ...section, count: detail[section.to].length })).filter((section) => section.count > 0)
+  const sections = SECTIONS.map((section) => ({ ...section, count: detail[section.to].length + (section.to === 'spec' ? detail.extras.length : 0) })).filter((section) => section.count > 0)
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper" data-review-complete>
@@ -47,7 +48,7 @@ export function ReviewComplete({ sessionId, detail, onBack, children }: ReviewCo
           <PanelBody className="flex flex-col items-center gap-5 px-7 pt-[26px] pb-[22px]">
             <ScoutMascot mode="ready" />
             <Notice tone="ok" data-status="ready">
-              Ready to submit
+              {copyOnly ? 'Ready to copy' : 'Ready to send'}
             </Notice>
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               {sections.map(({ to, label, icon: Icon, count }) => (
@@ -56,12 +57,12 @@ export function ReviewComplete({ sessionId, detail, onBack, children }: ReviewCo
                   <span className="text-xs font-semibold text-ink-muted tabular-nums">{count}</span>
                 </Link>
               ))}
-              <Link to={`${base}/submit`} className={buttonVariants({ variant: 'primary' })}>
-                <SendIcon aria-hidden />
-                Submit
+              <Link to={`${base}/files?send=1`} className={buttonVariants({ variant: 'primary' })}>
+                {copyOnly ? <CopyIcon aria-hidden /> : <SendIcon aria-hidden />}
+                {copyOnly ? 'Copy review comments' : 'Send'}
               </Link>
             </div>
-            <Button variant="ghost" size="icon-sm" aria-label="Back to files" title="Back to files" onClick={onBack} className="text-ink-muted shadow-none hover:text-ink">
+            <Button variant="ghost" size="icon-sm" aria-label="Back to changes" onClick={onBack} className="text-ink-muted shadow-none hover:text-ink">
               <ArrowLeftIcon aria-hidden />
             </Button>
           </PanelBody>

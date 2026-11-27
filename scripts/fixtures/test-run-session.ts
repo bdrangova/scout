@@ -7,7 +7,7 @@ import { emptyReview, ReviewSchema, runFolderOf, SCHEMA_VERSION, type Review, ty
 import { writeJsonAtomic } from '../../cli/src/store.ts'
 import { deriveRunDetail } from '../../server/src/store/test-run.ts'
 import { fixturesDir, writeSessionFolder } from './common.ts'
-import { STATE_MANAGEMENT_RUN_SESSION_ID, TEST_RUN_SESSION_ID, WITHDRAWN_RUN_SESSION_ID } from './ids.ts'
+import { CHANGE_RUN_SESSION_ID, FIX_RUN_SESSION_ID, STATE_MANAGEMENT_RUN_SESSION_ID, TEST_RUN_SESSION_ID, WITHDRAWN_RUN_SESSION_ID } from './ids.ts'
 
 const TEST_RUN_TITLE = 'Change summary diffing: demo run'
 
@@ -84,6 +84,28 @@ const SPECS: readonly TestRunSpec[] = [
     ticket: 'QI-16304',
     createdAt: '2026-10-22T15:45:00.000Z',
     covers: 'kind test-run: no plan file or data setup, 9 scenarios (baseline checks and gap demos D1-D5), notes root, one unsupported panel, unreviewed',
+  },
+  {
+    id: FIX_RUN_SESSION_ID,
+    title: 'QI-501 Keep the draft on save: fix run',
+    source: 'fix-run',
+    repoName: 'qa-draft-fix',
+    feature: 'editor',
+    area: 'drafts',
+    ticket: 'QI-501',
+    createdAt: '2026-11-20T10:00:00.000Z',
+    covers: 'kind test-run, mode fix: 2 scenarios; step pairs of images, a video pair, an after-only step, a before-only step, a failing pair, one flat screenshot beside the steps',
+  },
+  {
+    id: CHANGE_RUN_SESSION_ID,
+    title: 'QI-502 Toolbar redesign: change run',
+    source: 'change-run',
+    repoName: 'qa-toolbar-change',
+    feature: 'toolbar',
+    area: null,
+    ticket: 'QI-502',
+    createdAt: '2026-11-21T10:00:00.000Z',
+    covers: 'kind test-run, mode change: 1 scenario, two image pairs and one video pair',
   },
 ]
 

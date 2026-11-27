@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "runId": "run-change-1",
+  "title": "Toolbar redesign: old and new",
+  "feature": "toolbar",
+  "area": null,
+  "mode": "change",
+  "base": "master",
+  "branch": "QI-502-toolbar",
+  "createdAt": "2026-11-21T10:00:00.000Z",
+  "updatedAt": "2026-11-21T11:00:00.000Z",
+  "publishedBy": {
+    "run": {
+      "at": "2026-11-21T11:00:00.000Z"
+    }
+  },
+  "roots": {
+    "run": "."
+  },
+  "pages": [],
+  "overview": [],
+  "scenarios": [
+    {
+      "id": "c1-toolbar",
+      "title": "Toolbar and menu",
+      "status": "pass",
+      "order": 0,
+      "steps": [
+        {
+          "label": "Toolbar",
+          "result": "pass",
+          "before": {
+            "image": "run:scenarios/c1-toolbar/captures/toolbar-before.png",
+            "caption": "Old"
+          },
+          "after": {
+            "image": "run:scenarios/c1-toolbar/captures/toolbar-after.png",
+            "caption": "New"
+          }
+        },
+        {
+          "label": "Overflow menu",
+          "result": "pass",
+          "before": {
+            "image": "run:scenarios/c1-toolbar/captures/menu-before.png"
+          },
+          "after": {
+            "image": "run:scenarios/c1-toolbar/captures/menu-after.png"
+          }
+        },
+        {
+          "label": "Open animation",
+          "before": {
+            "video": "run:scenarios/c1-toolbar/captures/animation-before.mp4"
+          },
+          "after": {
+            "video": "run:scenarios/c1-toolbar/captures/animation-after.mp4"
+          }
+        }
+      ],
+      "evidence": {
+        "videos": [],
+        "screenshots": [],
+        "data": []
+      }
+    }
+  ]
+}

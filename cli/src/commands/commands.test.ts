@@ -1,4 +1,4 @@
-import { access, lstat, mkdir, mkdtemp, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises'
+import { access, lstat, mkdir, mkdtemp, readdir, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { ManifestSchema, SCHEMA_VERSION, type Manifest, type Resolutions, type Review } from '@scout/shared'
@@ -10,7 +10,7 @@ import { archivedSessionDir, sessionDir, writeJsonAtomic } from '../store.ts'
 import { archiveSession, deleteArchivedSession } from './archive.ts'
 import { readLatestFeedback } from './feedback.ts'
 import { initSession, parseTicket } from './init.ts'
-import { installIntoRepo, MCP_ADD_ARGS, originRepoName, PERMISSION } from './install.ts'
+import { installIntoRepo, MCP_ADD_ARGS, originRepoName, PERMISSION, SKILLS } from './install.ts'
 import { sessionPath } from './path.ts'
 import { pendingForRepo } from './pending.ts'
 import { resolveComments } from './resolve.ts'
@@ -449,37 +449,14 @@ describe('install', () => {
     const first = await installIntoRepo({ home, repo, claudeBin: null, pathDir: null, cliBundle: '/opt/scout/cli/dist/index.js', nodeBin: '/opt/node/bin/node' })
     expect(first.changed).toBe(true)
     const actions = Object.fromEntries(first.changes.map((c) => [c.path, c.action]))
-    expect(actions['.claude/skills/scout-development-review/SKILL.md']).toBe('created')
-    expect(actions['.claude/skills/scout-apply-review/SKILL.md']).toBe('created')
-    expect(actions['.claude/skills/scout-pr-comments/SKILL.md']).toBe('created')
+    for (const name of SKILLS.map((skill) => skill.name)) expect(actions[`.claude/skills/${name}/SKILL.md`]).toBe('created')
+    for (const skill of SKILLS) expect(actions[`.agents/skills/${skill.name}/SKILL.md`]).toBe(skill.agents ? 'created' : undefined)
+    expect(actions['.claude/skills/scout-feature-test/references/run-scenario.md']).toBe('created')
+    expect(actions['.agents/skills/scout-feature-test/references/run-scenario.md']).toBeUndefined()
+    expect(actions['.agents/skills/scout-pr-review/references/pick-checkout.md']).toBe('created')
+    expect(SKILLS).toHaveLength(9)
     expect(actions['.claude/skills/publish-review']).toBe('removed')
-    expect(actions['.claude/skills/scout-feature-test/SKILL.md']).toBe('created')
-    expect(actions['.agents/skills/run-scenario/SKILL.md']).toBe('created')
     await expect(access(path.join(repo, '.claude', 'skills', 'publish-review'))).rejects.toThrow()
-    expect(actions['.claude/skills/run-app/SKILL.md']).toBe('created')
-    expect(actions['.agents/skills/run-app/SKILL.md']).toBe('created')
-    expect(actions['.claude/skills/snapshot-db/SKILL.md']).toBe('created')
-    expect(actions['.agents/skills/snapshot-db/SKILL.md']).toBe('created')
-    expect(actions['.claude/skills/reproduce/SKILL.md']).toBe('created')
-    expect(actions['.agents/skills/reproduce/SKILL.md']).toBe('created')
-    expect(actions['.claude/skills/record-resolutions/SKILL.md']).toBe('created')
-    expect(actions['.agents/skills/record-resolutions/SKILL.md']).toBe('created')
-    expect(actions['.claude/skills/test-run-index/SKILL.md']).toBe('created')
-    expect(actions['.agents/skills/test-run-index/SKILL.md']).toBe('created')
-    expect(actions['.claude/skills/capture-evidence/SKILL.md']).toBe('created')
-    expect(actions['.agents/skills/capture-evidence/SKILL.md']).toBe('created')
-    expect(actions['.claude/skills/pr-description/SKILL.md']).toBe('created')
-    expect(actions['.agents/skills/pr-description/SKILL.md']).toBe('created')
-    expect(actions['.claude/skills/open-pr/SKILL.md']).toBe('created')
-    expect(actions['.agents/skills/open-pr/SKILL.md']).toBe('created')
-    expect(actions['.claude/skills/default-code-review/SKILL.md']).toBe('created')
-    expect(actions['.agents/skills/default-code-review/SKILL.md']).toBe('created')
-    expect(actions['.claude/skills/review-choices/SKILL.md']).toBe('created')
-    expect(actions['.agents/skills/review-choices/SKILL.md']).toBe('created')
-    expect(actions['.claude/skills/journal/SKILL.md']).toBe('created')
-    expect(actions['.agents/skills/journal/SKILL.md']).toBe('created')
-    expect(actions['.claude/skills/scout-blueprint-groups/SKILL.md']).toBe('created')
-    expect(actions['.agents/skills/scout-blueprint-groups/SKILL.md']).toBeUndefined()
     expect(actions['.claude/hooks/scout_pending_feedback.sh']).toBe('created')
     expect(actions['.claude/settings.local.json']).toBe('updated')
     expect(actions['.gitignore']).toBe('created')
@@ -505,16 +482,21 @@ describe('install', () => {
     expect(publish).toContain('scout publish-log diff')
     expect(publish).not.toMatch(/scout publish(?!-log)/)
     const apply = await readFile(path.join(repo, '.claude', 'skills', 'scout-apply-review', 'SKILL.md'), 'utf8')
-    expect(apply).toContain('!`scout feedback $0 --format markdown`')
-    expect(apply).toContain('/record-resolutions')
-    expect(apply).toContain('/open-pr --session <sessionId>')
-    const resolutions = await readFile(path.join(repo, '.claude', 'skills', 'record-resolutions', 'SKILL.md'), 'utf8')
+    expect(apply).toContain('!`scout feedback $0 --format markdown 2>&1`')
+    expect(apply).toContain('!`scout status $0 --format brief`')
+    expect(apply).toContain('references/record-resolutions.md')
+    expect(apply).toContain('Bash(gh pr create *)')
+    const development = await readFile(path.join(repo, '.claude', 'skills', 'scout-apply-review', 'references', 'development.md'), 'utf8')
+    expect(development).toContain('/open-pr --session <sessionId>')
+    expect(development).not.toMatch(/republish/i)
+    expect(development).toMatch(/Decision: \*\*APPROVE\*\*/)
+    const resolutions = await readFile(path.join(repo, '.claude', 'skills', 'scout-apply-review', 'references', 'record-resolutions.md'), 'utf8')
     expect(resolutions).toContain('scout resolve <id> --comment c<n> --status resolved')
     const openPr = await readFile(path.join(repo, '.claude', 'skills', 'open-pr', 'SKILL.md'), 'utf8')
     expect(openPr).toContain('Bash(gh pr create *)')
-    expect(apply).not.toMatch(/republish/i)
-    expect(apply).toMatch(/Decision: \*\*APPROVE\*\*/)
-    expect(apply).toContain('Bash(gh pr create *)')
+    expect(development).toContain('/scout-pr-comments <sessionId>')
+    expect(apply).not.toContain('--pr-comments')
+    await expect(access(path.join(repo, '.claude', 'skills', 'scout-apply-review', 'references', 'pr-comments.md'))).rejects.toThrow()
     const addressPr = await readFile(path.join(repo, '.claude', 'skills', 'scout-pr-comments', 'SKILL.md'), 'utf8')
     expect(addressPr).toContain('scout pr-sync $ARGUMENTS --json')
     expect(addressPr).toContain('scout pr-resolve <sessionId> --comment <id> --status addressed')
@@ -533,6 +515,73 @@ describe('install', () => {
     expect(second.changes.every((c) => c.action === 'unchanged' || c.action === 'skipped')).toBe(true)
     expect(await readFile(settingsFile, 'utf8')).toBe(before)
     expect(await readFile(path.join(repo, '.gitignore'), 'utf8')).toBe('.claude/settings.local.json\n')
+  })
+
+  it('installs exactly the Scout skills, each with valid frontmatter and every references/ file it mentions', async () => {
+    const repo = path.join(home, 'repo')
+    await mkdir(repo, { recursive: true })
+    await gitText(home, ['init', '-q', '-b', 'main', repo])
+    await installIntoRepo({ home, repo, claudeBin: null, pathDir: null, cliBundle: '/opt/x/index.js', nodeBin: '/opt/node' })
+    const expected = SKILLS.map((skill) => skill.name).sort()
+    expect((await readdir(path.join(repo, '.claude', 'skills'))).sort()).toEqual(expected)
+    expect((await readdir(path.join(repo, '.agents', 'skills'))).sort()).toEqual(SKILLS.filter((skill) => skill.agents).map((skill) => skill.name).sort())
+    for (const root of ['.claude', '.agents']) {
+      const skillsDir = path.join(repo, root, 'skills')
+      for (const name of await readdir(skillsDir)) {
+        const skillDir = path.join(skillsDir, name)
+        const text = await readFile(path.join(skillDir, 'SKILL.md'), 'utf8')
+        const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1] ?? ''
+        expect(/^name: (.+)$/m.exec(frontmatter)?.[1], `${root} ${name}: name`).toBe(name)
+        expect(/^description: (.+)$/m.exec(frontmatter)?.[1]?.length ?? 0, `${root} ${name}: description`).toBeGreaterThan(20)
+        const files = (await readdir(skillDir, { recursive: true, withFileTypes: true })).filter((e) => e.isFile() && e.name.endsWith('.md'))
+        for (const file of files) {
+          const content = await readFile(path.join(file.parentPath, file.name), 'utf8')
+          for (const match of content.matchAll(/(?:([a-z][a-z0-9-]*)\/)?(references\/[A-Za-z0-9._-]+\.md)/g)) {
+            const target = path.join(skillsDir, match[1] ?? name, ...(match[2] ?? '').split('/'))
+            expect(await exists(target), `${root}/skills/${name}: ${file.name} mentions ${match[0]}`).toBe(true)
+          }
+        }
+      }
+    }
+  })
+
+  it('removes the absorbed Scout skills on reinstall and leaves a user skill of the same name or another one alone', async () => {
+    const repo = path.join(home, 'repo')
+    await mkdir(repo, { recursive: true })
+    await gitText(home, ['init', '-q', '-b', 'main', repo])
+    const scoutSkill = (name: string): string => `---\nname: ${name}\ndescription: Installed by Scout.\n---\nUses the scout CLI.\n`
+    for (const root of ['.claude', '.agents']) {
+      for (const name of ['reproduce', 'scout-test-plan']) {
+        await mkdir(path.join(repo, root, 'skills', name), { recursive: true })
+        await writeFile(path.join(repo, root, 'skills', name, 'SKILL.md'), scoutSkill(name))
+      }
+    }
+    // A user's own skills: one named like an absorbed skill but written by them, one with extra files, one unrelated.
+    await mkdir(path.join(repo, '.claude', 'skills', 'journal'), { recursive: true })
+    await writeFile(path.join(repo, '.claude', 'skills', 'journal', 'SKILL.md'), '---\nname: journal\ndescription: My diary.\n---\nWrite the day down.\n')
+    await mkdir(path.join(repo, '.claude', 'skills', 'pick-checkout', 'scripts'), { recursive: true })
+    await writeFile(path.join(repo, '.claude', 'skills', 'pick-checkout', 'SKILL.md'), scoutSkill('pick-checkout'))
+    await writeFile(path.join(repo, '.claude', 'skills', 'pick-checkout', 'scripts', 'go.sh'), 'echo hi\n')
+    await mkdir(path.join(repo, '.claude', 'skills', 'my-own'), { recursive: true })
+    await writeFile(path.join(repo, '.claude', 'skills', 'my-own', 'SKILL.md'), '---\nname: my-own\n---\nMine.\n')
+
+    const result = await installIntoRepo({ home, repo, claudeBin: null, pathDir: null, cliBundle: '/opt/x/index.js', nodeBin: '/opt/node' })
+    const actions = Object.fromEntries(result.changes.map((c) => [c.path, c.action]))
+    for (const root of ['.claude', '.agents']) {
+      for (const name of ['reproduce', 'scout-test-plan']) {
+        expect(actions[`${root}/skills/${name}`]).toBe('removed')
+        expect(await exists(path.join(repo, root, 'skills', name))).toBe(false)
+      }
+    }
+    expect(actions['.claude/skills/journal']).toBe('skipped')
+    expect(actions['.claude/skills/pick-checkout']).toBe('skipped')
+    expect(await exists(path.join(repo, '.claude', 'skills', 'journal', 'SKILL.md'))).toBe(true)
+    expect(await exists(path.join(repo, '.claude', 'skills', 'pick-checkout', 'scripts', 'go.sh'))).toBe(true)
+    expect(await exists(path.join(repo, '.claude', 'skills', 'my-own', 'SKILL.md'))).toBe(true)
+    expect(Object.keys(actions).filter((key) => key.startsWith('.claude/skills/my-own'))).toEqual([])
+    // Nothing is left to remove the second time.
+    const again = await installIntoRepo({ home, repo, claudeBin: null, pathDir: null, cliBundle: '/opt/x/index.js', nodeBin: '/opt/node' })
+    expect(again.changes.some((c) => c.action === 'removed')).toBe(false)
   })
 
   it('installs a registered pack only into the repository whose origin it names, and runs its after-install step', async () => {

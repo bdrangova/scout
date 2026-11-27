@@ -1,12 +1,11 @@
 import type { Panel } from "@scout/shared";
 import { Link } from "react-router";
 import { Tag } from "@/components/ui/tag";
-import { testRunRoute } from "@/lib/paths";
+import { useRunPlace } from "@/lib/run-place";
 import {
   SCENARIO_STATUS_LABEL,
   SCENARIO_STATUS_TONE,
 } from "@/lib/scenario-status";
-import { useSessionContext } from "@/lib/session-context";
 import { useTestRunDetail } from "@/lib/detail-kind";
 
 /** Scenarios of the run (optionally only some ids or statuses), each a link to its place in the storyboard with its status chip. */
@@ -15,7 +14,7 @@ export function ScenarioListPanel({
 }: {
   panel: Extract<Panel, { type: "scenario-list" }>;
 }) {
-  const { sessionId } = useSessionContext();
+  const place = useRunPlace();
   const { scenarios } = useTestRunDetail();
   const shown = scenarios.filter(
     (scenario) =>
@@ -43,7 +42,7 @@ export function ScenarioListPanel({
           </Tag>
           <Link
             className="min-w-0 truncate underline-offset-2 hover:underline"
-            to={testRunRoute(sessionId, "review", scenario.id)}
+            to={place.link(scenario.id)}
           >
             {scenario.title}
           </Link>

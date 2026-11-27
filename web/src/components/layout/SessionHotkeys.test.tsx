@@ -1,5 +1,6 @@
 import type { SessionDetail } from "@scout/shared";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { Fragment } from "react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { describe, expect, it } from "vitest";
 import { SessionContext } from "@/lib/session-context";
@@ -11,6 +12,7 @@ import {
   testRunDetailFixture,
 } from "@/test/fixtures";
 import { mockReviewApi } from "@/test/mock-api";
+import { SendProvider } from "@/components/send/SendProvider";
 import { ShellConfigProvider } from "./ShellConfigProvider";
 import { SessionHotkeys } from "./SessionHotkeys";
 import { SidebarProvider } from "./SidebarProvider";
@@ -32,6 +34,7 @@ async function renderHotkeys(
   pages: ("gaps" | "data-setup" | "logs")[] = [],
   codeReviewDetail: SessionDetail = sessionDetailFixture,
 ) {
+  const Send = kind === "test-run" ? Fragment : SendProvider;
   const detail =
     kind === "test-run"
       ? {
@@ -52,10 +55,10 @@ async function renderHotkeys(
                 <Route
                   path="*"
                   element={
-                    <>
+                    <Send>
                       <SessionHotkeys onToggleHelp={() => {}} />
                       <Where />
-                    </>
+                    </Send>
                   }
                 />
               </Routes>
@@ -71,88 +74,70 @@ async function renderHotkeys(
 const where = () => screen.getByTestId("where").textContent;
 
 describe("SessionHotkeys", () => {
-  it("jumps to the code review sections by number", async () => {
+  it("jumps to the code review sections by number: Spec, Changes, Evidence", async () => {
     await renderHotkeys("code-review", `/s/${SESSION_ID}/spec`);
-    fireEvent.keyDown(window, { key: "5" });
-    expect(where()).toBe(`/s/${SESSION_ID}/files`);
-  });
-
-  it("leaves S to the Blueprint page: it no longer jumps to the Files page there", async () => {
-    await renderHotkeys("code-review", `/s/${SESSION_ID}/blueprint`);
-    fireEvent.keyDown(window, { key: "s" });
-    expect(where()).toBe(`/s/${SESSION_ID}/blueprint`);
-  });
-
-  it("follows the visible test-run tabs, under /t", async () => {
-    await renderHotkeys("test-run", `/t/${SESSION_ID}/overview`);
-    fireEvent.keyDown(window, { key: "2" });
-    expect(where()).toBe(`/t/${SESSION_ID}/review`);
-    fireEvent.keyDown(window, { key: "3" });
-    expect(where()).toBe(`/t/${SESSION_ID}/submit`);
-  });
-
-  it("counts the optional pages in when the index lists them", async () => {
-    await renderHotkeys("test-run", `/t/${SESSION_ID}/overview`, [
-      "gaps",
-      "data-setup",
-      "logs",
-    ]);
-    fireEvent.keyDown(window, { key: "6" });
-    expect(where()).toBe(`/t/${SESSION_ID}/submit`);
-    fireEvent.keyDown(window, { key: "4" });
-    expect(where()).toBe(`/t/${SESSION_ID}/data-setup`);
-  });
-
-  it("has no swipe/grid keys on a test run", async () => {
-    await renderHotkeys("test-run", `/t/${SESSION_ID}/overview`);
-    fireEvent.keyDown(window, { key: "g" });
-    expect(where()).toBe(`/t/${SESSION_ID}/overview`);
-  });
-
-  it("G and S switch the Review page's mode on a test run, and G back from the grid goes to swipe", async () => {
-    await renderHotkeys("test-run", `/t/${SESSION_ID}/review/s2-fail?mode=scroll`);
-    const search = () => screen.getByTestId("search").textContent;
-    fireEvent.keyDown(window, { key: "g" });
-    expect(search()).toBe("?mode=grid");
-    fireEvent.keyDown(window, { key: "g" });
-    expect(search()).toBe("?mode=swipe");
-    fireEvent.keyDown(window, { key: "g" });
-    fireEvent.keyDown(window, { key: "s" });
-    expect(search()).toBe("?mode=swipe");
-    expect(where()).toBe(`/t/${SESSION_ID}/review/s2-fail`);
-  });
-
-  it("G flips Spec between grid and scroll on its own page, and S returns to scroll", async () => {
-    await renderHotkeys("code-review", `/s/${SESSION_ID}/spec`);
-    const search = () => screen.getByTestId("search").textContent;
-    fireEvent.keyDown(window, { key: "g" });
-    expect(where()).toBe(`/s/${SESSION_ID}/spec`);
-    expect(search()).toBe("?mode=grid");
-    fireEvent.keyDown(window, { key: "g" });
-    expect(search()).toBe("?mode=scroll");
-    fireEvent.keyDown(window, { key: "g" });
-    fireEvent.keyDown(window, { key: "s" });
-    expect(search()).toBe("?mode=scroll");
-    expect(where()).toBe(`/s/${SESSION_ID}/spec`);
-  });
-
-  it("G flips Extras, but on its Journal view S and G leave the extras modes alone", async () => {
-    const withJournal = { ...sessionDetailFixture, journalCount: 2 };
-    await renderHotkeys("code-review", `/s/${SESSION_ID}/extras`, [], withJournal);
-    fireEvent.keyDown(window, { key: "g" });
-    expect(screen.getByTestId("where").textContent).toBe(`/s/${SESSION_ID}/extras`);
-    expect(screen.getByTestId("search").textContent).toBe("?mode=grid");
-    cleanup();
-    await renderHotkeys("code-review", `/s/${SESSION_ID}/extras?tab=journal`, [], withJournal);
-    fireEvent.keyDown(window, { key: "g" });
-    expect(screen.getByTestId("where").textContent).not.toBe(`/s/${SESSION_ID}/extras`);
-  });
-
-  it("keys 1-6 jump to Spec, Extras, Evidence, Blueprint, Files, Submit", async () => {
-    await renderHotkeys("code-review", `/s/${SESSION_ID}/spec`);
-    for (const [key, section] of [["4", "blueprint"], ["5", "files"], ["6", "submit"], ["2", "extras"]] as const) {
+    for (const [key, section] of [["2", "files"], ["3", "evidence"], ["1", "spec"]] as const) {
       fireEvent.keyDown(window, { key });
       expect(where()).toBe(`/s/${SESSION_ID}/${section}`);
     }
+  });
+
+  it("4 opens the Send sheet over the page and closes it again, without leaving the page", async () => {
+    await renderHotkeys("code-review", `/s/${SESSION_ID}/files`);
+    const search = () => screen.getByTestId("search").textContent;
+    fireEvent.keyDown(window, { key: "4" });
+    expect(where()).toBe(`/s/${SESSION_ID}/files`);
+    expect(search()).toBe("?send=1");
+    fireEvent.keyDown(window, { key: "4" });
+    expect(search()).toBe("");
+  });
+
+  it("S opens and closes the Send sheet on every view, the Diagram included, while D, G and F choose the views on Changes", async () => {
+    await renderHotkeys("code-review", `/s/${SESSION_ID}/files?mode=diagram`);
+    const search = () => screen.getByTestId("search").textContent;
+    fireEvent.keyDown(window, { key: "s" });
+    expect(where()).toBe(`/s/${SESSION_ID}/files`);
+    expect(new URLSearchParams(search() ?? "").get("send")).toBe("1");
+    expect(new URLSearchParams(search() ?? "").get("mode")).toBe("diagram");
+    fireEvent.keyDown(window, { key: "S" });
+    expect(search()).toBe("?mode=diagram");
+    fireEvent.keyDown(window, { key: "g" });
+    expect(search()).toBe("?mode=grid");
+    fireEvent.keyDown(window, { key: "g" });
+    expect(search()).toBe("?mode=swipe");
+    fireEvent.keyDown(window, { key: "d" });
+    expect(where()).toBe(`/s/${SESSION_ID}/files`);
+    expect(search()).toBe("?mode=diagram");
+    fireEvent.keyDown(window, { key: "f" });
+    expect(search()).toBe("?mode=swipe");
+    fireEvent.keyDown(window, { key: "d" });
+    fireEvent.keyDown(window, { key: "F" });
+    expect(search()).toBe("?mode=swipe");
+  });
+
+  it("S is not a view key any more, and the picked files' cards keep the view keys to themselves", async () => {
+    await renderHotkeys("code-review", `/s/${SESSION_ID}/files/a.ts?mode=grid`);
+    const search = () => screen.getByTestId("search").textContent;
+    fireEvent.keyDown(window, { key: "s" });
+    expect(new URLSearchParams(search() ?? "").get("mode")).toBe("grid");
+    expect(new URLSearchParams(search() ?? "").get("send")).toBe("1");
+    cleanup();
+    await renderHotkeys("code-review", `/s/${SESSION_ID}/files?mode=diagram&file=a.ts&sel=k1`);
+    for (const key of ["g", "d", "f"]) fireEvent.keyDown(window, { key });
+    expect(search()).toBe("?mode=diagram&file=a.ts&sel=k1");
+  });
+
+  it("binds no section numbers and no mode keys on a test run: its page owns G and F", async () => {
+    await renderHotkeys("test-run", `/t/${SESSION_ID}/review/s2-fail`);
+    for (const key of ["1", "2", "3", "g", "s"]) fireEvent.keyDown(window, { key });
+    expect(where()).toBe(`/t/${SESSION_ID}/review/s2-fail`);
+    expect(screen.getByTestId("search").textContent).toBe("");
+  });
+
+  it("leaves G and F on Spec to the page: they neither navigate nor change the mode here", async () => {
+    await renderHotkeys("code-review", `/s/${SESSION_ID}/spec`);
+    for (const key of ["g", "f"]) fireEvent.keyDown(window, { key });
+    expect(where()).toBe(`/s/${SESSION_ID}/spec`);
+    expect(screen.getByTestId("search").textContent).toBe("");
   });
 });

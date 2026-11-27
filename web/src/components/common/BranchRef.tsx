@@ -1,7 +1,6 @@
-import { ArrowLeft, Folder, GitBranch } from 'lucide-react'
+import { ArrowLeft, GitBranch } from 'lucide-react'
 import { Tag } from '@/components/ui/tag'
 import { baseTooltip } from '@/lib/branch-tooltip'
-import { repoName } from '@/lib/paths'
 import { cn } from '@/lib/utils'
 
 interface BranchRefProps {
@@ -53,16 +52,6 @@ export function BranchPair({ baseRef, baseSha, baseVirtual = false, branch, clas
       <BranchRef name={baseRef} title={baseTitle} className="shrink-0 max-w-40" />
       <ArrowLeft className="size-3 shrink-0 text-ink-muted" aria-label="merges into" />
       <BranchRef name={branch} />
-    </span>
-  )
-}
-
-/** The repository folder: folder icon and its name, the full path in `title`. Precedes the branch tags. */
-export function RepoRef({ path, className }: { path: string; className?: string }) {
-  return (
-    <span className={cn('inline-flex min-w-0 shrink items-center gap-1 whitespace-nowrap', className)} title={`Repository: ${path}`} aria-label={`Repository ${repoName(path)}`}>
-      <Folder className="size-3.5 shrink-0" aria-hidden />
-      <span className="truncate">{repoName(path)} ·</span>
     </span>
   )
 }

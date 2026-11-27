@@ -84,7 +84,7 @@ export function BlueprintDeck({ sessionId, files, title, currentPath, onNavigate
   return createPortal(
     <div ref={rootRef} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} data-slot="blueprint-deck" className="fixed inset-0 z-50 flex flex-col outline-none">
       <div aria-hidden data-slot="blueprint-deck-scrim" className="absolute inset-0 bg-black/75" onClick={close} />
-      <Button variant="default" size="icon-sm" aria-label="Close cards" title="Close (Esc)" className="absolute top-3 right-3 z-10 shadow-none" onClick={close}>
+      <Button variant="default" size="icon-sm" aria-label="Close cards" shortcut="Esc" className="absolute top-3 right-3 z-10 shadow-none" onClick={close}>
         <XIcon aria-hidden />
       </Button>
       <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto [&_p[aria-live]]:text-white/85" onClick={onBackdropClick}>

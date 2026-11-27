@@ -2,6 +2,7 @@ import { SendIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Notice } from '@/components/ui/notice'
 import { SEND_TARGET_LABELS } from '@/lib/runs'
+import { cn } from '@/lib/utils'
 import type { SaveStatus } from '@/state/review-context'
 import type { SendReviewState } from '@/state/useSendReview'
 import { SendTargetMenu } from './SendTargetMenu'
@@ -10,15 +11,17 @@ import { UnsavedDraftsNotice } from './UnsavedDraftsNotice'
 export interface SendBarProps {
   send: Pick<SendReviewState, 'target' | 'setTarget' | 'canContinue' | 'sending' | 'sendError' | 'sendBlocker' | 'sendSummary' | 'send'>
   saveStatus: SaveStatus
+  /** Spacing and position; the sticky bottom bar by default. */
+  className?: string
 }
 
-/** The sticky bar at the bottom of Submit: save and send errors, the blocker and the split Submit button. */
-export function SendBar({ send, saveStatus }: SendBarProps) {
+/** The bar at the bottom of the Send sheet: save and send errors, the blocker and the split Send button. */
+export function SendBar({ send, saveStatus, className }: SendBarProps) {
   const { target, setTarget, canContinue, sending, sendError, sendBlocker, sendSummary } = send
   const disabled = sendBlocker !== null || sending
-  const label = sending ? 'Sending…' : `Submit to ${SEND_TARGET_LABELS[target].toLowerCase()}`
+  const label = sending ? 'Sending…' : `Send to ${SEND_TARGET_LABELS[target].toLowerCase()}`
   return (
-    <div className="sticky bottom-0 z-10 flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 border-t-fine border-line bg-paper-2 px-6 py-3">
+    <div className={cn('sticky bottom-0 z-10 flex min-h-16 shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-t-fine border-line bg-paper-2 px-6 py-3', className)}>
       <UnsavedDraftsNotice />
       {sendError && (
         <Notice tone="err" className="max-w-full [&>span:last-child]:truncate">
@@ -50,7 +53,6 @@ export function SendBar({ send, saveStatus }: SendBarProps) {
             disabled={disabled}
             aria-busy={sending}
             aria-label={label}
-            title={label}
           >
             <SendIcon aria-hidden />
             {label}

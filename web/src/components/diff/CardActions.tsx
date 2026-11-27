@@ -13,7 +13,8 @@ export interface CardActionsProps {
   hasDraft: boolean
   onApprove: () => void
   onReject: () => void
-  onComment: () => void
+  /** Absent: no Comment button or hint (the page has one comment entry of its own, in its toolbar). */
+  onComment?: () => void
 }
 
 const HINTS: { key: string; icon: LucideIcon; label: string }[] = [
@@ -21,6 +22,7 @@ const HINTS: { key: string; icon: LucideIcon; label: string }[] = [
   { key: 'X', icon: X, label: 'reject' },
   { key: 'C', icon: MessageSquare, label: 'comment' },
 ]
+const HINTS_WITHOUT_COMMENT = HINTS.filter((hint) => hint.key !== 'C')
 
 /** The icon-only square grows into a labelled button from `lg`. */
 const LABELLED = 'lg:w-auto lg:px-3.5'
@@ -45,7 +47,7 @@ export function CardActions({ verdict, pendingReject, reviewable, hasDraft, onAp
         <span className="flex-1 text-xs font-semibold text-ink-muted">Sent with the verdict.</span>
       ) : (
         <span className="hidden flex-1 items-center gap-3.5 text-xs font-semibold text-ink-muted sm:flex lg:hidden" aria-hidden>
-          {HINTS.map(({ key, icon: Icon, label }) => (
+          {(onComment ? HINTS : HINTS_WITHOUT_COMMENT).map(({ key, icon: Icon, label }) => (
             <span key={key} className="inline-flex items-center gap-1.5" title={`${key}: ${label}`}>
               <Kbd>{key}</Kbd>
               <Icon className="size-[13px]" />
@@ -58,7 +60,7 @@ export function CardActions({ verdict, pendingReject, reviewable, hasDraft, onAp
           variant="reject"
           size="icon"
           aria-label="Reject"
-          title="Reject (X)"
+          shortcut="X"
           disabled={!reviewable}
           aria-pressed={rejecting}
           onClick={onReject}
@@ -67,16 +69,18 @@ export function CardActions({ verdict, pendingReject, reviewable, hasDraft, onAp
           <X aria-hidden />
           <KeyLabel text="Reject" hint="X" />
         </Button>
-        <Button size="icon" aria-label="Comment" title="Comment (C)" disabled={!reviewable} onClick={onComment} className={LABELLED}>
-          <MessageSquare aria-hidden />
-          <KeyLabel text="Comment" hint="C" />
-        </Button>
+        {onComment && (
+          <Button size="icon" aria-label="Comment" shortcut="C" disabled={!reviewable} onClick={onComment} className={LABELLED}>
+            <MessageSquare aria-hidden />
+            <KeyLabel text="Comment" hint="C" />
+          </Button>
+        )}
         <Button
           variant={approved ? 'approve' : 'primary'}
           disabled={!reviewable}
           aria-pressed={approved}
           aria-label="Approve"
-          title="Approve (A)"
+          title="Approve" shortcut="A"
           onClick={onApprove}
         >
           <Check aria-hidden />

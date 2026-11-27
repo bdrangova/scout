@@ -17,6 +17,8 @@ export interface SpecCardShellProps {
   /** Chips and links after the title. */
   actions?: ReactNode
   content: ContentState
+  /** Given, the card's comment box opens from the page's own Comment button (see `TargetComments`). */
+  commentFocusToken?: number
   children: (text: string) => ReactNode
   className?: string
 }
@@ -25,7 +27,7 @@ export interface SpecCardShellProps {
  * A spec card: the shared `ContentCard` with the fold chevron, plus the comments on the item
  * (`{ kind: 'spec', ref: item.path }`) in the footer.
  */
-export function SpecCardShell({ kind, icon, kindLabel, item, title, subtitle, actions, content, children, className }: SpecCardShellProps) {
+export function SpecCardShell({ kind, icon, kindLabel, item, title, subtitle, actions, content, commentFocusToken, children, className }: SpecCardShellProps) {
   const target = useMemo<CommentTarget>(() => ({ kind: 'spec', ref: item.path }), [item.path])
   return (
     <ContentCard
@@ -36,7 +38,7 @@ export function SpecCardShell({ kind, icon, kindLabel, item, title, subtitle, ac
       actions={actions}
       collapseLabel={item.title}
       content={content}
-      footer={<TargetComments target={target} label={`Comment on ${item.title}`} className="flex flex-col gap-3" />}
+      footer={<TargetComments target={target} label={`Comment on ${item.title}`} focusToken={commentFocusToken} className="flex flex-col gap-3" />}
       className={className}
     >
       {children}

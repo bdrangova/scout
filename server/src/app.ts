@@ -108,7 +108,7 @@ export function createApp(config: Config, overrides: AppOverrides = {}): Express
   api.use(prReviewRouter(store))
   api.use(settingsRouter(config.home))
   api.use(githubRouter({ home: config.home, store, ...(overrides.gh ? { gh: overrides.gh } : {}) }))
-  api.use(worktreesRouter(config.home, store))
+  api.use(worktreesRouter(config.home, store, bus))
   api.use(sendRouter({ store, dashboardUrl: config.dashboardUrl }))
   api.use(eventsRouter({ bus, watcher, sse }))
   app.use('/api', api)

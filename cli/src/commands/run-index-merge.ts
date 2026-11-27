@@ -15,9 +15,9 @@ export function isObj(value: unknown): value is Obj {
 const PUBLISHED_BY_KEY: Record<IndexOwner, 'plan' | 'dataSetup' | 'run'> = { plan: 'plan', 'data-setup': 'dataSetup', run: 'run' }
 
 const TOP_KEYS: Record<IndexOwner, readonly string[]> = {
-  plan: ['title', 'feature', 'area', 'roots', 'scenarios', 'overview', 'removePanels', 'hashes'],
+  plan: ['title', 'feature', 'area', 'mode', 'base', 'branch', 'roots', 'scenarios', 'overview', 'removePanels', 'hashes'],
   'data-setup': ['dataSetup', 'pages', 'removePages', 'hashes'],
-  run: ['scenarios', 'gaps', 'bugs', 'logs', 'roots', 'pages', 'removePages', 'overview', 'removePanels', 'hashes'],
+  run: ['mode', 'base', 'branch', 'scenarios', 'gaps', 'bugs', 'logs', 'roots', 'pages', 'removePages', 'overview', 'removePanels', 'hashes'],
 }
 const SCENARIO_KEYS: Record<IndexOwner, readonly string[]> = {
   plan: ['id', 'title', 'order', 'steps'],
@@ -37,7 +37,8 @@ const PANEL_TITLES: Record<IndexOwner, readonly string[]> = {
   run: ['Results', 'Layer results', 'Run notes and deviations', 'Scenarios'],
 }
 
-const STEP_RESULT_KEYS = ['observed', 'result']
+/** What the run wrote into a step: a plan republish keeps these steps (and their before / after captures). */
+const STEP_RESULT_KEYS = ['observed', 'result', 'before', 'after']
 
 function unowned(keys: Iterable<string>, owned: readonly string[]): string[] {
   return [...keys].filter((key) => !owned.includes(key))
@@ -205,7 +206,7 @@ export function mergeRunIndex(options: { runPath: string; owner: IndexOwner; exi
   if (badTop.length > 0) errors.push(`patch: the ${owner} owner cannot set ${badTop.join(', ')} (owns ${TOP_KEYS[owner].join(', ')})`)
 
   const index: Obj = structuredClone(options.existing ?? fallbackSkeleton(options.runPath, nowIso))
-  for (const key of ['title', 'feature', 'area'] as const) {
+  for (const key of ['title', 'feature', 'area', 'mode', 'base', 'branch'] as const) {
     if (patch[key] === undefined || badTop.includes(key)) continue
     index[key] = patch[key]
   }

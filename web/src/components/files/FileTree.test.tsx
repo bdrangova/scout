@@ -49,27 +49,6 @@ function rowNames() {
   return screen.getAllByRole('treeitem').map((row) => row.dataset['id'])
 }
 
-describe('FileTree fold', () => {
-  it('shows only the header while collapsed and offers the chevron to bring the tree back', async () => {
-    mockReviewApi(reviewResponseFixture(reviewFixture({})))
-    const onToggle = vi.fn()
-    render(
-      <SessionContext.Provider value={{ sessionId: SESSION_ID, detail: sessionDetailFixture, reload: () => {} }}>
-        <ReviewProvider>
-          <FileTree files={files} currentPath={null} onSelect={() => {}} collapsed onToggleCollapsed={onToggle} />
-        </ReviewProvider>
-      </SessionContext.Provider>,
-    )
-    const chevron = await screen.findByRole('button', { name: 'Expand files' })
-    expect(chevron).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByRole('tree')).not.toBeInTheDocument()
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /all/i })).not.toBeInTheDocument()
-    await userEvent.click(chevron)
-    expect(onToggle).toHaveBeenCalledOnce()
-  })
-})
-
 describe('FileTree', () => {
   afterAll(() => {
     vi.unstubAllGlobals()

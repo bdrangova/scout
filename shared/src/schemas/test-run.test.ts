@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { SESSION_ID, T0, makeManifest, makeTestRunManifest } from '../testing/fixtures.ts'
 import { CommentSchema, ReviewSchema, emptyReview } from './review.ts'
 import { ManifestSchema, agentCwd, isTestRun, manifestKind } from './manifest.ts'
-import { PanelSchema, RunRefSchema, TestRunIndexSchema, parseRunRef } from './test-run.ts'
+import { PanelSchema, RunRefSchema, StepSchema, TestRunIndexSchema, parseRunRef, stepCaptureRefs } from './test-run.ts'
 
 const FIXTURE = fileURLToPath(new URL('../../../fixtures/test-runs/demo/run/test-run.json', import.meta.url))
 
@@ -76,6 +76,29 @@ describe('TestRunIndexSchema', () => {
     expect(parse({ plan: '../..' }).success).toBe(false)
     expect(parse({ run: './x' }).success).toBe(false)
     expect(parse({ run: '.', 'Bad Alias': 'x' }).success).toBe(false)
+  })
+})
+
+describe('before / after steps', () => {
+  it('parses a mode, base and branch, and step captures', () => {
+    const json = fixtureJson()
+    const scenarios = json['scenarios'] as Record<string, unknown>[]
+    const first = { ...scenarios[0], steps: [{ label: 'Open', result: 'pass', before: { image: 'run:a/before.png', caption: 'old' }, after: { image: 'run:a/after.png', video: 'run:a/after.webm' } }, { after: { image: 'run:a/new.png' } }] }
+    const index = TestRunIndexSchema.parse({ ...json, mode: 'fix', base: 'master', branch: 'QI-1', scenarios: [first, ...scenarios.slice(1)] })
+    expect(index.mode).toBe('fix')
+    expect([index.base, index.branch]).toEqual(['master', 'QI-1'])
+    expect(stepCaptureRefs(index.scenarios[0]?.steps)).toEqual(['run:a/before.png', 'run:a/after.png', 'run:a/after.webm', 'run:a/new.png'])
+  })
+
+  it('keeps a run without a mode or captures as it was', () => {
+    const index = TestRunIndexSchema.parse(fixtureJson())
+    expect(index.mode).toBeUndefined()
+    expect(index.scenarios.flatMap((scenario) => stepCaptureRefs(scenario.steps))).toEqual([])
+  })
+
+  it('rejects an unknown mode and a capture path that leaves the run', () => {
+    expect(TestRunIndexSchema.safeParse({ ...fixtureJson(), mode: 'wild' }).success).toBe(false)
+    expect(StepSchema.safeParse({ before: { image: 'run:../x.png' } }).success).toBe(false)
   })
 })
 

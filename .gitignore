@@ -17,3 +17,4 @@ scripts/fixtures/github.local.json
 
 # Prototype dataset: contains source from a private repo.
 design/review-explore/data.js
+.claude/worktrees/

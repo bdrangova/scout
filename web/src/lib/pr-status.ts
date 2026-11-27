@@ -1,4 +1,4 @@
-import { CLOSED_PR_STATUSES, type PrReviewStatus, type PrStatus } from '@scout/shared'
+import type { PrReviewStatus, PrStatus } from '@scout/shared'
 import { Archive, CircleCheck, CircleCheckBig, CircleDashed, EyeOff, ListChecks, MessageSquare, type LucideIcon } from 'lucide-react'
 
 export interface PrStatusSpec {
@@ -21,8 +21,3 @@ export const PR_STATUS_SPEC: Record<PrStatus, PrStatusSpec> = {
 
 /** The statuses you can give a PR review session yourself; Approved closes it. */
 export const PR_REVIEW_STATUS_OPTIONS: readonly PrReviewStatus[] = ['in-progress', 'commented', 'approved']
-
-/** Done, Ignored and Archived PRs are closed; Approved stays open until the PR is merged. */
-export function isClosedPr(status: PrStatus): boolean {
-  return CLOSED_PR_STATUSES.includes(status)
-}

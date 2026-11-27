@@ -16,7 +16,7 @@ import { isTypingTarget } from '@/lib/keyboard'
 import type { Rect } from './arrow-path'
 import { BlueprintArrows } from './BlueprintArrows'
 import { BlueprintCanvas } from './BlueprintCanvas'
-import { BlueprintToolbar } from './BlueprintToolbar'
+import { CanvasToolbar, DiagramPath } from './BlueprintToolbar'
 import type { BoxInfo } from './box-info'
 import { boxStateOf } from './box-state'
 import { FILE_BOX_WIDTH, FileBox } from './FileBox'
@@ -46,21 +46,21 @@ export interface BlueprintDiagramViewProps {
   onOpenMember: (path: string, member: BlueprintMember) => void
   /** Esc: one level up (null at the top). */
   parentId: string | null
-  /** The view switch for the toolbar. */
-  viewSwitch?: ReactNode
-  /** A slim line between the toolbar and the canvas (a grouping that is out of date). */
+  /** The Changes toolbar row's slot for the diagram's path and counts (null until it is mounted). */
+  toolbarSlot: HTMLElement | null
+  /** A slim line above the canvas (a grouping that is out of date). */
   notice?: ReactNode
   /** Select mode and the picked files; they outlive the diagram. */
   selection: Selection
   approveAll: ApproveAll
   /** "View all": opens the cards over the diagram for exactly these files. */
   onViewSelected: (paths: readonly string[]) => void
-  /** The cards are open over the diagram: its keys (Esc, F, S) wait. */
+  /** The cards are open over the diagram: its keys (Esc, 0, S) wait. */
   keysSuspended: boolean
 }
 
 /** One diagram on the canvas: measures the boxes, lays them out, lets the user move them, and keeps the arrangement and view. Remount it per diagram. */
-export function BlueprintDiagramView({ sessionId, diagram, chain, infos, layout, save, onNavigate, onOpenFile, onOpenMember, parentId, viewSwitch, notice, selection, approveAll, onViewSelected, keysSuspended }: BlueprintDiagramViewProps) {
+export function BlueprintDiagramView({ sessionId, diagram, chain, infos, layout, save, onNavigate, onOpenFile, onOpenMember, parentId, toolbarSlot, notice, selection, approveAll, onViewSelected, keysSuspended }: BlueprintDiagramViewProps) {
   const [active, setActive] = useState<string | null>(null)
   const [libraryReady, setLibraryReady] = useState(false)
   const [tidyCount, setTidyCount] = useState(0)
@@ -162,7 +162,7 @@ export function BlueprintDiagramView({ sessionId, diagram, chain, infos, layout,
   }
 
   const { active: selecting, leave, enter } = selection
-  // Esc leaves select mode, else goes up a level; F fits; S toggles select mode. Typing and modified keys are left alone, and the open cards own the keyboard.
+  // Esc leaves select mode, else goes up a level; 0 fits (F is the Changes page's File view); V toggles select mode (S is Send). Typing and modified keys are left alone, and the open cards own the keyboard.
   useEffect(() => {
     if (keysSuspended) return
     function onKeyDown(event: KeyboardEvent) {
@@ -170,8 +170,8 @@ export function BlueprintDiagramView({ sessionId, diagram, chain, infos, layout,
       if (event.key === 'Escape') {
         if (selecting) leave()
         else if (parentId !== null) onNavigate(parentId)
-      } else if (event.key === 'f' || event.key === 'F') fit()
-      else if (event.key === 's' || event.key === 'S') {
+      } else if (event.key === '0') fit()
+      else if (event.key === 'v' || event.key === 'V') {
         if (selecting) leave()
         else enter()
       }
@@ -212,26 +212,14 @@ export function BlueprintDiagramView({ sessionId, diagram, chain, infos, layout,
 
   return (
     <>
-      <BlueprintToolbar
+      <DiagramPath
         diagram={diagram}
         chain={chain}
         boxes={diagram.boxes.length}
         files={all.reduce((sum, info) => sum + info.total, 0)}
         reviewed={all.reduce((sum, info) => sum + info.reviewed, 0)}
-        selecting={selecting}
-        viewSwitch={viewSwitch}
-        arrows={arrowKinds}
-        onToggleArrow={toggleArrowKind}
-        hideOptions={hideOptions}
-        hides={hides}
-        hidden={hiddenKeys.size}
-        onToggleHide={toggleHide}
+        slot={toolbarSlot}
         onNavigate={onNavigate}
-        onZoomIn={() => void transformRef.current?.zoomIn()}
-        onZoomOut={() => void transformRef.current?.zoomOut()}
-        onFit={fit}
-        onTidy={tidy}
-        onToggleSelect={() => (selecting ? leave() : enter())}
       />
       {notice}
       <BlueprintCanvas
@@ -244,20 +232,36 @@ export function BlueprintDiagramView({ sessionId, diagram, chain, infos, layout,
         onInit={() => setLibraryReady(true)}
         onTransform={onTransform}
         overlay={
-          selecting && (
-            <SelectionBar
-              count={selection.selected.size}
-              approved={approveAll.done ? { count: approveAll.done.count, onUndo: approveAll.undo } : null}
-              onViewAll={() => onViewSelected([...selection.selected])}
-              onApproveAll={() => {
-                approveAll.approve([...selection.selected])
-                selection.clear()
-              }}
-              onSelectAll={() => selection.add(diagramFiles)}
-              onDeselectAll={selection.clear}
-              onDone={leave}
+          <>
+            <CanvasToolbar
+              selecting={selecting}
+              arrows={arrowKinds}
+              onToggleArrow={toggleArrowKind}
+              hideOptions={hideOptions}
+              hides={hides}
+              hidden={hiddenKeys.size}
+              onToggleHide={toggleHide}
+              onZoomIn={() => void transformRef.current?.zoomIn()}
+              onZoomOut={() => void transformRef.current?.zoomOut()}
+              onFit={fit}
+              onTidy={tidy}
+              onToggleSelect={() => (selecting ? leave() : enter())}
             />
-          )
+            {selecting && (
+              <SelectionBar
+                count={selection.selected.size}
+                approved={approveAll.done ? { count: approveAll.done.count, onUndo: approveAll.undo } : null}
+                onViewAll={() => onViewSelected([...selection.selected])}
+                onApproveAll={() => {
+                  approveAll.approve([...selection.selected])
+                  selection.clear()
+                }}
+                onSelectAll={() => selection.add(diagramFiles)}
+                onDeselectAll={selection.clear}
+                onDone={leave}
+              />
+            )}
+          </>
         }
       >
         <BlueprintArrows arrows={arrows} rects={rects} active={active} />

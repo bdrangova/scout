@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 /**
  * GitHub PR comments, read-only: inline under their diff lines in Files, outdated ones in the card
- * footer, per-file counts and the rail filter; on Submit they sit inside the Open comments panel
+ * footer, per-file counts and the rail filter; in the Send sheet they sit inside the Open comments panel
  * (no section of their own), resolved ones behind "Show n resolved". Uses the fixture session with every comment
  * state; the last test saves instructions and replies in it, so it stays last.
  */
@@ -21,7 +21,7 @@ test('shows PR comments inline, in the footer and in the rail', async ({ page })
   await expect(card.getByRole('link', { name: /on GitHub/ }).first()).toHaveAttribute('href', /github\.com/)
 
   // Never in Open comments or the review counts.
-  await expect(page.getByRole('complementary', { name: 'Session panel' }).getByText('0/26', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Review progress' })).toContainText('0 of 26 reviewed')
 
   const tree = page.getByRole('tree', { name: 'Changed files' })
   await expect(tree.getByRole('treeitem', { name: /Avatar\.tsx/ }).getByTitle('2 PR comments, 1 open')).toBeVisible()
@@ -30,8 +30,8 @@ test('shows PR comments inline, in the footer and in the rail', async ({ page })
   await expect(tree.getByRole('treeitem', { name: /Avatar\.tsx/ })).toBeVisible()
 })
 
-test('Submit lists PR threads inside the comments panel, resolved ones behind the toggle', async ({ page }) => {
-  await page.goto(`/s/${SESSION_ID}/submit`)
+test('the Send sheet lists PR threads inside the comments panel, resolved ones behind the toggle', async ({ page }) => {
+  await page.goto(`/s/${SESSION_ID}/files?send=1`)
 
   await expect(page.getByRole('region', { name: 'GitHub comments' })).toHaveCount(0)
   const panel = page.getByRole('region', { name: 'Open comments' })
@@ -59,10 +59,11 @@ test('a session without a PR shows nothing new', async ({ page }) => {
   await expect(page.locator('[data-pr-chip], [data-pr-count], [data-pr-comments]')).toHaveCount(0)
 })
 
-test('edits instructions and replies on PR threads, and counts them in Will be sent', async ({ page }) => {
-  await page.goto(`/s/${SESSION_ID}/submit`)
+test('edits instructions and replies on PR threads, and counts them in the send line', async ({ page }) => {
+  await page.goto(`/s/${SESSION_ID}/files?send=1`)
   const panel = page.getByRole('region', { name: 'Open comments' })
-  const rail = page.getByRole('region', { name: 'Will be sent' })
+  // The sheet's send line counts what goes out: `Send 2 PR replies + 1 PR instruction to the current session`.
+  const summary = page.getByTestId('send-summary')
 
   // The seeded instruction (rc9002, open) and the seeded unsent reply (rc9001) are queued already.
   const instruction = panel.locator('[data-pr-comment="rc9002"]')
@@ -88,15 +89,16 @@ test('edits instructions and replies on PR threads, and counts them in Will be s
   // A proposal (rc9005) is not queued until "Use this reply".
   const proposal = panel.locator('[data-pr-comment="rc9005"]')
   await expect(proposal.getByText(/Not queued yet/)).toBeVisible()
-  await expect(rail.getByText('PR replies')).toBeVisible()
-  await expect(rail.locator('dd', { hasText: /^1$/ })).toHaveCount(2)
+  await expect(summary).toContainText('1 PR reply')
+  await expect(summary).toContainText('1 PR instruction')
   await proposal.getByRole('button', { name: 'Use this reply' }).click()
   await expect(proposal.getByText('Queued')).toBeVisible()
-  await expect(rail.locator('div', { has: page.locator('dt', { hasText: 'PR replies' }) }).locator('dd')).toHaveText('2')
-  await expect(rail.locator('div', { has: page.locator('dt', { hasText: 'Instructions' }) }).locator('dd')).toHaveText('1')
+  await expect(summary).toContainText('2 PR replies')
+  await expect(summary).toContainText('1 PR instruction')
 
   // It all survives a reload.
   await page.reload()
-  await expect(page.locator('[data-pr-comment="rc9002"]').getByRole('textbox')).toHaveValue('Yes, switch it to a <ul> and keep the timestamps. Add a test.')
+  // A saved instruction comes back as text with its Edit button (the box only opens on Edit).
+  await expect(page.locator('[data-pr-comment="rc9002"]').getByText('Yes, switch it to a <ul> and keep the timestamps. Add a test.')).toBeVisible()
   await expect(page.locator('[data-pr-comment="rc9005"]').getByText('Queued')).toBeVisible()
 })

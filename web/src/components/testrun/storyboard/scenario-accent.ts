@@ -1,7 +1,7 @@
 import type { ScenarioStatus } from "@scout/shared";
 import { fileTypeClass, type FileTypeId } from "@/lib/file-type";
 
-/** The accent family a scenario's header, tile band and peek layer wear (the `ft-*` classes the files use for their type). */
+/** The accent family a scenario's header and tile band wear (the `ft-*` classes the files use for their type). */
 const ACCENT: Record<ScenarioStatus, FileTypeId> = {
   pass: "json",
   fail: "css",

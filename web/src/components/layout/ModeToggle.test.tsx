@@ -1,14 +1,12 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it } from 'vitest'
-import { PAGE_MODES } from '@/lib/mode'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { SessionContext } from '@/lib/session-context'
-import { SESSION_ID, sessionDetailFixture, testRunDetailFixture } from '@/test/fixtures'
+import { SESSION_ID, sessionDetailFixture } from '@/test/fixtures'
 import { ModeToggle } from './ModeToggle'
-import { ShellConfigProvider } from './ShellConfigProvider'
 
-function renderToggle(path: string, props: ComponentProps<typeof ModeToggle> = {}) {
+function renderToggle(path: string, props: ComponentProps<typeof ModeToggle>) {
   render(
     <MemoryRouter initialEntries={[path]}>
       <SessionContext.Provider value={{ sessionId: SESSION_ID, detail: sessionDetailFixture, reload: () => {} }}>
@@ -19,78 +17,42 @@ function renderToggle(path: string, props: ComponentProps<typeof ModeToggle> = {
 }
 
 describe('ModeToggle', () => {
-  it('offers Swipe and Grid and marks the current mode', () => {
-    renderToggle(`/s/${SESSION_ID}/files/a.ts?mode=grid`)
-    const group = screen.getByRole('group', { name: 'Review mode' })
+  beforeEach(() => window.localStorage.clear())
+
+  it('offers Grid and Full, in the order and with the keys of the other switches, and marks the current view', () => {
+    renderToggle(`/s/${SESSION_ID}/evidence/f1?mode=grid`, { scope: 'findings', fullMode: 'swipe' })
+    const group = screen.getByRole('group', { name: 'Findings view' })
     const links = group.querySelectorAll('a')
-    // The label is the accessible name; every link carries an icon and, from `xl`, the word (hidden below).
-    expect([...links].map((link) => link.getAttribute('aria-label'))).toEqual(['Swipe', 'Grid'])
+    expect([...links].map((link) => link.getAttribute('aria-label'))).toEqual(['Grid', 'Full'])
+    expect([...links].map((link) => link.getAttribute('title'))).toEqual(['Grid (G)', 'Full (F)'])
     expect([...links].every((link) => link.querySelector('svg') !== null && link.textContent === link.getAttribute('aria-label') && link.querySelector('span.hidden.xl\\:inline') !== null)).toBe(true)
     expect(screen.getByRole('link', { name: 'Grid' })).toHaveAttribute('aria-current', 'true')
-    expect(screen.getByRole('link', { name: 'Swipe' })).not.toHaveAttribute('aria-current')
-    // The current file is kept when switching.
-    expect(screen.getByRole('link', { name: 'Swipe' })).toHaveAttribute('href', `/s/${SESSION_ID}/files/a.ts?mode=swipe`)
+    expect(screen.getByRole('link', { name: 'Full' })).not.toHaveAttribute('aria-current')
+    // The current finding is kept when switching.
+    expect(screen.getByRole('link', { name: 'Full' })).toHaveAttribute('href', `/s/${SESSION_ID}/evidence/f1?mode=swipe`)
   })
 
-  it('hides Scroll but renders without a selection on ?mode=scroll', () => {
-    renderToggle(`/s/${SESSION_ID}/files/a.ts?mode=scroll`)
-    expect(screen.queryByRole('link', { name: 'Scroll' })).toBeNull()
-    expect(screen.getByRole('link', { name: 'Swipe' })).not.toHaveAttribute('aria-current')
-    expect(screen.getByRole('link', { name: 'Grid' })).not.toHaveAttribute('aria-current')
-    expect(screen.getByRole('link', { name: 'Grid' })).toHaveAttribute('href', `/s/${SESSION_ID}/files/a.ts?mode=grid`)
+  it('reads the retired ?mode=scroll as Full', () => {
+    renderToggle(`/s/${SESSION_ID}/evidence/f1?mode=scroll`, { scope: 'findings', fullMode: 'swipe' })
+    expect(screen.getByRole('link', { name: 'Full' })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('link', { name: 'Grid' })).toHaveAttribute('href', `/s/${SESSION_ID}/evidence/f1?mode=grid`)
   })
 
-  it('points at the files route from another section', () => {
-    renderToggle(`/s/${SESSION_ID}/evidence`)
-    expect(screen.getByRole('link', { name: 'Swipe' })).toHaveAttribute('aria-current', 'true')
-    expect(screen.getByRole('link', { name: 'Grid' })).toHaveAttribute('href', `/s/${SESSION_ID}/files?mode=grid`)
+  it('stores Full as scroll on the Summary page', () => {
+    renderToggle(`/s/${SESSION_ID}/summary?mode=grid`, { scope: 'summary', fullMode: 'scroll' })
+    expect(screen.getByRole('group', { name: 'Summary view' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Full' })).toHaveAttribute('href', `/s/${SESSION_ID}/summary?mode=scroll`)
   })
 
-  it('offers Scroll and Grid on a page that names its own modes, defaulting to the first', () => {
-    renderToggle(`/s/${SESSION_ID}/spec`, { pathname: `/s/${SESSION_ID}/spec`, modes: PAGE_MODES })
-    const links = screen.getByRole('group', { name: 'Review mode' }).querySelectorAll('a')
-    expect([...links].map((link) => link.getAttribute('aria-label'))).toEqual(['Scroll', 'Grid'])
-    expect(screen.getByRole('link', { name: 'Scroll' })).toHaveAttribute('aria-current', 'true')
-    expect(screen.getByRole('link', { name: 'Grid' })).toHaveAttribute('href', `/s/${SESSION_ID}/spec?mode=grid`)
+  it('keeps the other params when switching', () => {
+    renderToggle(`/s/${SESSION_ID}/evidence/f1?mode=swipe&commit=uncommitted`, { scope: 'findings', fullMode: 'swipe' })
+    expect(screen.getByRole('link', { name: 'Grid' })).toHaveAttribute('href', `/s/${SESSION_ID}/evidence/f1?mode=grid&commit=uncommitted`)
   })
 
-  it('keeps the commit scope when switching modes', () => {
-    renderToggle(`/s/${SESSION_ID}/files/a.ts?mode=swipe&commit=uncommitted`)
-    expect(screen.getByRole('link', { name: 'Grid' })).toHaveAttribute('href', `/s/${SESSION_ID}/files/a.ts?mode=grid&commit=uncommitted`)
-  })
-
-  describe('in a test run', () => {
-    function renderRunToggle(path: string, pathname?: string) {
-      render(
-        <MemoryRouter initialEntries={[path]}>
-          <SessionContext.Provider value={{ sessionId: SESSION_ID, detail: testRunDetailFixture, reload: () => {} }}>
-            <ShellConfigProvider kind="test-run">
-              <ModeToggle pathname={pathname} />
-            </ShellConfigProvider>
-          </SessionContext.Provider>
-        </MemoryRouter>,
-      )
-    }
-
-    it('writes ?mode= on the review route, keeping the current scenario', () => {
-      renderRunToggle(`/t/${SESSION_ID}/review/s2-fail?mode=swipe`)
-      expect(screen.getByRole('link', { name: 'Swipe' })).toHaveAttribute('aria-current', 'true')
-      expect(screen.getByRole('link', { name: 'Grid' })).toHaveAttribute('href', `/t/${SESSION_ID}/review/s2-fail?mode=grid`)
-    })
-
-    it('points at the review route from another page', () => {
-      renderRunToggle(`/t/${SESSION_ID}/overview`)
-      expect(screen.getByRole('link', { name: 'Grid' })).toHaveAttribute('href', `/t/${SESSION_ID}/review?mode=grid`)
-    })
-
-    it('reads ?mode=scroll as swipe', () => {
-      renderRunToggle(`/t/${SESSION_ID}/review?mode=scroll`)
-      expect(screen.getByRole('link', { name: 'Swipe' })).toHaveAttribute('aria-current', 'true')
-    })
-
-    it('writes on the page\'s own pathname when given one (Gaps, Logs, Data setup)', () => {
-      renderRunToggle(`/t/${SESSION_ID}/gaps`, `/t/${SESSION_ID}/gaps`)
-      expect(screen.getByRole('link', { name: 'Grid' })).toHaveAttribute('href', `/t/${SESSION_ID}/gaps?mode=grid`)
-    })
+  it('remembers the choice for the page and the session, and opens on it with no ?mode=', () => {
+    renderToggle(`/s/${SESSION_ID}/evidence/f1`, { scope: 'findings', fullMode: 'swipe' })
+    expect(screen.getByRole('link', { name: 'Full' })).toHaveAttribute('aria-current', 'true')
+    fireEvent.click(screen.getByRole('link', { name: 'Grid' }))
+    expect(window.localStorage.getItem(`scout:view:findings:${SESSION_ID}`)).toBe('grid')
   })
 })

@@ -1,10 +1,16 @@
 import type { SessionDetail } from '@scout/shared'
-import { Bug, Database, FileText, Files, Image, LayoutDashboard, ListChecks, Package, ScrollText, Send, Check, Workflow, type LucideIcon } from 'lucide-react'
+import { Bug, Database, FileText, Files, Image, LayoutDashboard, ListChecks, ScrollText, Send, Check, type LucideIcon } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router'
 import { isTestRunDetail } from '@/lib/detail-kind'
+import { sessionNotes } from '@/lib/spec-docs'
+import { useJournalState } from '@/state/journal-context'
+import { useLinkedRuns } from '@/state/linked-runs-context'
 import { PrTab } from './PrTab'
+import { SEGMENT_CLASS } from './segment'
 import { useShellConfig, visibleSectionsOf, type ShellConfig } from './shell-config'
 import { useCurrentSection } from './useCurrentSection'
+import { SegmentedIndicator } from '@/components/ui/segmented'
+import { useSlidingIndicator } from '@/lib/useSlidingIndicator'
 import { cn } from '@/lib/utils'
 
 interface SectionTab {
@@ -13,7 +19,7 @@ interface SectionTab {
   icon: LucideIcon
   /** Shown when > 0 (Files and Review always show their count). */
   count?: number
-  /** Submit only: the review is ready to send. */
+  /** Submit only (a test run's tab): the review is ready to send. */
   state?: SubmitState
 }
 
@@ -28,9 +34,7 @@ export interface SubmitTab {
 
 const SECTION_ICONS: Record<string, LucideIcon> = {
   spec: FileText,
-  extras: Package,
   evidence: Image,
-  blueprint: Workflow,
   files: Files,
   submit: Send,
   overview: LayoutDashboard,
@@ -44,17 +48,24 @@ const SECTION_ICONS: Record<string, LucideIcon> = {
 const ALWAYS_COUNTED: ReadonlySet<string> = new Set(['files', 'review'])
 
 /** Tabs in the kind's section order (also the number-hotkey order), only the visible ones; the PR link is not one of them. */
-function sectionTabs(config: ShellConfig, detail: SessionDetail, submit: SubmitTab): SectionTab[] {
+function sectionTabs(config: ShellConfig, detail: SessionDetail, submit: SubmitTab, notes: number, runs: number): SectionTab[] {
   return visibleSectionsOf(config, detail).map((section) => ({
     to: section,
     label: config.sectionLabel(section),
     icon: SECTION_ICONS[section] ?? FileText,
-    count: section === 'submit' ? submit.openComments : config.sectionCount?.(section, detail),
+    count:
+      section === 'submit'
+        ? submit.openComments
+        : section === 'spec'
+          ? (config.sectionCount?.(section, detail) ?? 0) + notes
+          : section === 'evidence' && config.kind === 'code-review'
+            ? (config.sectionCount?.(section, detail) ?? 0) + runs
+            : config.sectionCount?.(section, detail),
     state: section === 'submit' ? submit.state : undefined,
   }))
 }
 
-const STATE_CLASS = { ready: { link: 'text-paper', fill: 'bg-st-ready' } } as const
+const STATE_CLASS = { ready: 'bg-st-ready text-paper hover:bg-st-ready' } as const
 const STATE_ICON = { ready: Check } as const
 const STATE_WORDS = { ready: 'ready' } as const
 
@@ -72,40 +83,40 @@ function showsCount(tab: SectionTab): tab is SectionTab & { count: number } {
 }
 
 /**
- * Section tabs in the bar as arrow-shaped steps (purely visual; every tab is a plain link): icon, full label and count on every tab. Below 1024px the
- * inactive tabs fall back to icon and count (the active one keeps its word). Each link is named `Label count` for assistive technology.
- * Submit counts the open comments and, while another page is open, turns green with a check when the review is ready.
+ * The section tabs, the segments that follow the title in the bar's one title-and-tabs control (purely visual; every tab is a plain link): icon, full label and count on every tab, the open one inked.
+ * From a 960px bar (the viewport is 1000px or more) every tab shows its word; narrower, the inactive tabs fall back to icon and count (the open one keeps its word). Each link is named `Label count` for assistive technology.
+ * A test run's Submit counts the open comments and, while another page is open, turns green with a check when the review is ready (a code or PR review sends from the bar's Send button).
  */
 export function SectionTabs({ detail, submit }: { detail: SessionDetail; submit: SubmitTab }) {
   const location = useLocation()
   const config = useShellConfig()
   const onFiles = useCurrentSection() === 'files'
-  const tabs = sectionTabs(config, detail, submit)
+  // The agent's notes about the session are one more document of Spec, once the journal has loaded.
+  const { journal } = useJournalState()
+  // The development session's Evidence tab counts its captures and the test runs of its work.
+  const { runs } = useLinkedRuns()
+  const tabs = sectionTabs(config, detail, submit, sessionNotes(journal).length > 0 ? 1 : 0, runs?.length ?? 0)
+  const { container, indicator } = useSlidingIndicator<HTMLElement>('[aria-current="page"]')
   return (
-    <nav aria-label="Sections" className="ml-1 flex items-stretch [filter:drop-shadow(2px_2px_0_var(--sh))]">
+    <nav ref={container} aria-label="Sections" className="relative flex items-stretch">
+      <SegmentedIndicator indicatorRef={indicator} className="rounded-none bg-hdr-ink" />
       {tabs.map((tab) => {
         const counted = showsCount(tab)
         const to = tab.to === 'files' && onFiles ? { pathname: tab.to, search: location.search } : tab.to
-        const linkClass = (isActive: boolean) => {
-          const signal = isActive ? null : tab.state
-          return cn('step-tab text-[13px] font-bold whitespace-nowrap', '[&_svg]:size-[15px] [&_svg]:shrink-0', isActive ? 'text-hdr' : signal ? STATE_CLASS[signal].link : 'text-ink')
-        }
-        const body = (isActive: boolean) => {
-          const signal = isActive ? null : tab.state
-          const Icon = signal ? STATE_ICON[signal] : tab.icon
-          return (
-            <span className={cn('step-tab-in', isActive ? 'bg-hdr-ink' : signal ? STATE_CLASS[signal].fill : 'bg-surface')}>
-              <span className="step-tab-c">
-                <Icon aria-hidden className={signal ? 'stroke-[3]' : undefined} />
-                <span className={cn(isActive ? 'max-[520px]:sr-only' : config.kind === 'test-run' ? 'max-2xl:sr-only' : 'max-lg:sr-only')}>{tab.label}</span>
-                {counted && <span className={cn('text-[11.5px] font-semibold tabular-nums max-md:hidden', isActive || signal ? 'opacity-85' : 'text-ink-muted')}>{tab.count}</span>}
-              </span>
-            </span>
-          )
-        }
         return (
-          <NavLink key={tab.to} to={to} aria-label={tabName(tab, counted)} title={tab.label} className={({ isActive }) => linkClass(isActive)}>
-            {({ isActive }) => body(isActive)}
+          <NavLink key={tab.to} to={to} aria-label={tabName(tab, counted)} title={tab.label} className={({ isActive }) => cn(SEGMENT_CLASS, isActive ? 'z-[1] text-hdr-chip hover:bg-transparent' : tab.state && STATE_CLASS[tab.state])}>
+            {({ isActive }) => {
+              const signal = isActive ? null : tab.state
+              const Icon = signal ? STATE_ICON[signal] : tab.icon
+              return (
+                <>
+                  <Icon aria-hidden className={signal ? 'stroke-[3]' : undefined} />
+                  <span className={cn(isActive ? 'max-[520px]:sr-only' : config.kind === 'test-run' ? '@max-[1536px]:sr-only' : '@max-[960px]:sr-only')}>{tab.label}</span>
+                  {/* No room is kept for an absent count: every tab is as wide as what it shows. */}
+                  {counted && <span className={cn('text-[11.5px] font-semibold tabular-nums max-md:hidden', isActive || signal ? 'opacity-85' : 'text-ink-muted')}>{tab.count}</span>}
+                </>
+              )
+            }}
           </NavLink>
         )
       })}

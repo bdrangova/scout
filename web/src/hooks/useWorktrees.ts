@@ -1,6 +1,7 @@
 import { WorktreeDetailSchema, WorktreeListResponseSchema, type WorktreeDetail, type WorktreeListResponse } from '@scout/shared'
 import { apiDelete, apiGet } from '@/lib/api'
 import { useCachedAsync } from '@/lib/hooks'
+import { useStoreEvents } from '@/lib/useStoreEvents'
 import { useRefetchOnFocus } from './useRefetchOnFocus'
 
 export interface WorktreeListState {
@@ -16,6 +17,8 @@ export interface WorktreeListState {
 export function useWorktrees(): WorktreeListState {
   const state = useCachedAsync('worktrees', () => apiGet<WorktreeListResponse>('/worktrees'), WorktreeListResponseSchema)
   useRefetchOnFocus(state.reload)
+  // The server answers from its last list and recomputes behind it; it says when the new one differs.
+  useStoreEvents({ 'worktrees.updated': state.reload })
   return state
 }
 

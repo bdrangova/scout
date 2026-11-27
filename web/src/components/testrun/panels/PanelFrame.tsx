@@ -49,7 +49,6 @@ export function PanelFrame({
           aria-expanded={expanded}
           aria-controls={bodyId}
           aria-label={`${expanded ? "Collapse" : "Expand"} ${name}`}
-          title={expanded ? "Collapse" : "Expand"}
           onClick={toggle}
         >
           <ChevronDown

@@ -13,6 +13,7 @@ import { PrAuthorMarker, PrAvatar } from './PrAuthor'
 import { PrCommentBody } from './PrCommentBody'
 import { PrReplyBox } from './PrReplyBox'
 import { PrStatusChip } from './PrStatusChip'
+import { Hint } from '@/components/ui/hint'
 
 export interface PrCommentCardProps {
   thread: PrThread
@@ -93,16 +94,17 @@ export function PrCommentCard({ thread, showLocation = false }: PrCommentCardPro
                 Reopen
               </CommentAction>
             )}
-            <a
-              href={root.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`View ${root.author.login}'s comment on GitHub`}
-              title="View on GitHub"
-              className={cn(buttonVariants({ size: 'sm', variant: 'ghost' }), 'h-6 px-1.5 text-xs')}
-            >
-              <ExternalLink aria-hidden className="size-3.5" />
-            </a>
+            <Hint label={`View ${root.author.login}'s comment on GitHub`}>
+              <a
+                href={root.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`View ${root.author.login}'s comment on GitHub`}
+                className={cn(buttonVariants({ size: 'sm', variant: 'ghost' }), 'h-6 px-1.5 text-xs')}
+              >
+                <ExternalLink aria-hidden className="size-3.5" />
+              </a>
+            </Hint>
           </>
         }
       />

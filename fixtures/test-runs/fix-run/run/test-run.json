@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "runId": "run-fix-1",
+  "title": "Draft recovery fix: before and after",
+  "feature": "editor",
+  "area": "drafts",
+  "mode": "fix",
+  "base": "master",
+  "branch": "QI-501-keep-draft",
+  "createdAt": "2026-11-20T10:00:00.000Z",
+  "updatedAt": "2026-11-20T11:00:00.000Z",
+  "publishedBy": {
+    "run": {
+      "at": "2026-11-20T11:00:00.000Z"
+    }
+  },
+  "roots": {
+    "run": "."
+  },
+  "pages": [],
+  "overview": [
+    {
+      "type": "markdown",
+      "title": "Summary",
+      "markdown": "The unsaved draft was lost on save and on reload. Master reproduces it; the branch keeps the draft. Two extra changes show up as one-sided steps."
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "s1-save-draft",
+      "title": "Draft survives save",
+      "status": "pass",
+      "order": 0,
+      "steps": [
+        {
+          "label": "Open the editor",
+          "action": "Open a record with an unsaved draft",
+          "expected": "Draft banner offers the draft",
+          "result": "pass",
+          "before": {
+            "image": "run:scenarios/s1-save-draft/captures/open-editor-before.png",
+            "caption": "Banner never shows"
+          },
+          "after": {
+            "image": "run:scenarios/s1-save-draft/captures/open-editor-after.png",
+            "caption": "Draft restored"
+          }
+        },
+        {
+          "label": "Press Save",
+          "action": "Edit the title and press Save",
+          "expected": "Saved toast, field keeps its value",
+          "result": "pass",
+          "before": {
+            "image": "run:scenarios/s1-save-draft/captures/save-before.png"
+          },
+          "after": {
+            "image": "run:scenarios/s1-save-draft/captures/save-after.png"
+          }
+        },
+        {
+          "label": "Reload the page",
+          "action": "Reload while the draft is open",
+          "expected": "Draft is still there",
+          "result": "pass",
+          "before": {
+            "video": "run:scenarios/s1-save-draft/captures/reload-before.mp4",
+            "caption": "Draft vanishes after 2 s"
+          },
+          "after": {
+            "video": "run:scenarios/s1-save-draft/captures/reload-after.mp4",
+            "caption": "Draft stays"
+          }
+        },
+        {
+          "label": "Export dialog",
+          "action": "Open the menu and choose Export",
+          "expected": "CSV export dialog",
+          "result": "pass",
+          "after": {
+            "image": "run:scenarios/s1-save-draft/captures/export-after.png",
+            "caption": "New in this branch"
+          }
+        },
+        {
+          "label": "Legacy banner",
+          "action": "Look for the old upgrade banner",
+          "expected": "Gone on the branch",
+          "before": {
+            "image": "run:scenarios/s1-save-draft/captures/legacy-before.png",
+            "caption": "Master still shows it"
+          }
+        }
+      ],
+      "evidence": {
+        "videos": [],
+        "screenshots": [],
+        "data": []
+      }
+    },
+    {
+      "id": "s2-reload",
+      "title": "List and detail after reload",
+      "status": "fail",
+      "order": 1,
+      "steps": [
+        {
+          "label": "List order",
+          "action": "Reload the list",
+          "expected": "Newest first",
+          "result": "pass",
+          "before": {
+            "image": "run:scenarios/s2-reload/captures/list-before.png",
+            "caption": "Oldest first"
+          },
+          "after": {
+            "image": "run:scenarios/s2-reload/captures/list-after.png",
+            "caption": "Newest first"
+          }
+        },
+        {
+          "label": "Detail title",
+          "action": "Open a record",
+          "expected": "Saved title",
+          "result": "fail",
+          "before": {
+            "image": "run:scenarios/s2-reload/captures/detail-before.png"
+          },
+          "after": {
+            "image": "run:scenarios/s2-reload/captures/detail-after.png",
+            "caption": "Still wrong in one case"
+          }
+        }
+      ],
+      "evidence": {
+        "videos": [],
+        "screenshots": [
+          {
+            "path": "run:scenarios/s2-reload/captures/flat.png",
+            "caption": "Final state (flat evidence)"
+          }
+        ],
+        "data": []
+      }
+    }
+  ]
+}

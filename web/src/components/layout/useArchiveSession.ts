@@ -20,7 +20,7 @@ export function useArchiveSession(id: string, listPath = '/'): { archiving: bool
     try {
       await archiveSession(id, done)
     } catch (err) {
-      toast.error(archiveErrorMessage(err))
+      toast.error("Couldn't archive the session", { description: archiveErrorMessage(err) })
       setArchiving(false)
       return
     }
@@ -31,7 +31,7 @@ export function useArchiveSession(id: string, listPath = '/'): { archiving: bool
         onClick: () => {
           unarchiveSession(id).then(
             () => navigate(back),
-            (err: unknown) => toast.error("Couldn't unarchive the session", { description: archiveErrorMessage(err) }),
+            (err: unknown) => toast.error("Couldn't restore the session", { description: archiveErrorMessage(err) }),
           )
         },
       },

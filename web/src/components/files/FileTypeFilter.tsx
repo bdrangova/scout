@@ -43,7 +43,7 @@ export function FileTypeFilter({ options, selected, onToggle, onClear }: FileTyp
         )}
       >
         <FunnelIcon aria-hidden className="size-3.5" />
-        File types
+        <span className="@max-[880px]:sr-only">File types</span>
         {active && (
           <Badge variant="neutral" className="border-transparent bg-paper text-ink">
             {selected.length}

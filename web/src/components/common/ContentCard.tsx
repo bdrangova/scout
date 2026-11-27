@@ -50,7 +50,6 @@ export function ContentCard({ label, kind, title, subtitle, actions, collapseLab
             aria-expanded={expanded}
             aria-controls={bodyId}
             aria-label={`${expanded ? 'Collapse' : 'Expand'} ${collapseLabel}`}
-            title={expanded ? 'Collapse' : 'Expand'}
             onClick={() => setExpanded((value) => !value)}
           >
             <ChevronDown aria-hidden className={cn('size-[15px] transition-transform', !expanded && '-rotate-90')} />
@@ -80,7 +79,7 @@ export function ContentCard({ label, kind, title, subtitle, actions, collapseLab
             body
           )}
         </PanelBody>
-        {footer && <PanelFooter className="flex flex-col gap-3">{footer}</PanelFooter>}
+        {footer && <PanelFooter className="flex flex-col gap-3 has-[>footer:empty]:hidden">{footer}</PanelFooter>}
       </div>
     </Panel>
   )

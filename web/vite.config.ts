@@ -8,8 +8,16 @@ import { defineConfig } from 'vite'
 const webPort = Number(process.env.WEB_PORT ?? 4546)
 const apiPort = Number(process.env.API_PORT ?? 4545)
 
+// index.html preloads the first-paint fonts from node_modules (the build rewrites those to the hashed asset URLs, the dev server needs the file-system form
+// the stylesheet's own font URLs use, or the preload and the stylesheet would fetch two different URLs).
+const devFontPreload = {
+  name: 'scout-dev-font-preload',
+  apply: 'serve' as const,
+  transformIndexHtml: (html: string) => html.replaceAll('../node_modules/', `/@fs${fileURLToPath(new URL('../node_modules/', import.meta.url))}`),
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), devFontPreload],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

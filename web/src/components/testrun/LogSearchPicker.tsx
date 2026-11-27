@@ -45,7 +45,6 @@ export function LogSearchPicker({ search, disabled }: LogSearchPickerProps) {
             <Button
               size="icon-sm"
               aria-label="Previous match"
-              title="Previous match"
               disabled={total === 0}
               onClick={() => search.step(-1)}
             >
@@ -54,7 +53,6 @@ export function LogSearchPicker({ search, disabled }: LogSearchPickerProps) {
             <Button
               size="icon-sm"
               aria-label="Next match"
-              title="Next match"
               disabled={total === 0}
               onClick={() => search.step(1)}
             >

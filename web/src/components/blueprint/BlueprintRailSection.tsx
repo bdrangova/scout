@@ -54,7 +54,7 @@ function PackageRows({ pkg, depth, closed, onToggle, visible, currentDir, onSele
       <div
         style={{ paddingLeft: 4 + depth * 14 }}
         className={cn(
-          'flex min-w-0 items-center rounded-lg border-fine border-transparent hover:bg-hover',
+          'flex h-8 min-w-0 items-center rounded-[9px] border-fine border-transparent hover:bg-hover',
           current && 'border-line bg-yellow font-bold text-on-yellow hover:bg-yellow',
         )}
       >
@@ -82,7 +82,7 @@ function PackageRows({ pkg, depth, closed, onToggle, visible, currentDir, onSele
         </button>
       </div>
       {open && children.length > 0 && (
-        <ul className="m-0 list-none p-0">
+        <ul className="m-0 mt-0.5 flex list-none flex-col gap-0.5 p-0">
           {children.map((child) => (
             <PackageRows key={child.dir} pkg={child} depth={depth + 1} closed={closed} onToggle={onToggle} visible={visible} currentDir={currentDir} onSelect={onSelect} />
           ))}
@@ -93,7 +93,7 @@ function PackageRows({ pkg, depth, closed, onToggle, visible, currentDir, onSele
 }
 
 /**
- * The Blueprint page's block in the session rail: the packages as a foldable outline with their file counts,
+ * The Diagram view's block in the session rail: the packages as a foldable outline with their file counts,
  * under the same header toggle, filter box and "only commented" switch as the Files tree.
  */
 export function BlueprintRailSection({ root, currentDir, groups = false, onSelect }: BlueprintRailSectionProps) {
@@ -138,7 +138,7 @@ export function BlueprintRailSection({ root, currentDir, groups = false, onSelec
   return (
     <RailSection>
       <nav aria-label={noun} className="flex min-h-0 flex-1 flex-col px-2.5 pt-3.5 pb-2">
-        <div className="flex shrink-0 items-center gap-2 pb-2.5 pl-1">
+        <div className="mb-2.5 flex h-7 shrink-0 items-center gap-2 pl-1">
           <strong className="text-[15px] font-bold">{noun}</strong>
           <Badge>{filtering ? `${matches.length} of ${all.length}` : all.length}</Badge>
           {foldable.length > 0 && (
@@ -164,7 +164,7 @@ export function BlueprintRailSection({ root, currentDir, groups = false, onSelec
           />
         )}
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <ul className="m-0 list-none p-0">
+          <ul className="m-0 flex list-none flex-col gap-0.5 px-0 py-0.5">
             <PackageRows pkg={root} depth={0} closed={closed} onToggle={toggle} visible={visible} currentDir={currentDir} onSelect={onSelect} />
           </ul>
           {filtering && matches.length === 0 && <p className="m-0 px-2 py-3 text-xs font-medium text-ink-muted">No {noun.toLowerCase()} match.</p>}

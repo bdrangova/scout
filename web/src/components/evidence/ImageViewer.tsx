@@ -21,13 +21,13 @@ function Controls({ scale }: { scale: number }) {
       <span className="min-w-[34px] font-mono text-xs font-medium text-ink-muted tabular-nums" aria-label="Zoom level" title="Zoom level">
         {Math.round(scale * 100)}%
       </span>
-      <Button size="icon-sm" className={ZOOM_BUTTON} aria-label="Zoom out" title="Zoom out" onClick={() => void zoomOut()}>
+      <Button size="icon-sm" className={ZOOM_BUTTON} aria-label="Zoom out" onClick={() => void zoomOut()}>
         <Minus aria-hidden className="size-3.5" />
       </Button>
-      <Button size="icon-sm" className={ZOOM_BUTTON} aria-label="Zoom in" title="Zoom in" onClick={() => void zoomIn()}>
+      <Button size="icon-sm" className={ZOOM_BUTTON} aria-label="Zoom in" onClick={() => void zoomIn()}>
         <Plus aria-hidden className="size-3.5" />
       </Button>
-      <Button size="icon-sm" className={ZOOM_BUTTON} aria-label="Fit to view" title="Fit to view" onClick={() => void fitToView({ mode: 'contain' })}>
+      <Button size="icon-sm" className={ZOOM_BUTTON} aria-label="Fit to view" onClick={() => void fitToView({ mode: 'contain' })}>
         <Maximize aria-hidden className="size-3.5" />
       </Button>
     </div>

@@ -14,6 +14,8 @@ export interface FoundWorktree {
 
 export interface Discovery {
   found: FoundWorktree[]
+  /** Configured folders that are themselves main checkouts (realpath'd, posix). */
+  mainFolders: FoundWorktree[]
   errors: { folder: string; error: string }[]
 }
 
@@ -63,9 +65,14 @@ async function scanFolder(folder: string): Promise<string[]> {
 /** Linked worktrees of every folder, deduplicated by path; a folder that cannot be read is reported in `errors`. */
 export async function discoverWorktrees(folders: readonly string[]): Promise<Discovery> {
   const byPath = new Map<string, FoundWorktree>()
+  const mains = new Map<string, FoundWorktree>()
   const errors: Discovery['errors'] = []
   for (const folder of folders) {
     try {
+      if (await isDir(path.join(folder, '.git'))) {
+        const real = posix(await fs.realpath(folder))
+        if (!mains.has(real)) mains.set(real, { path: real, folder })
+      }
       for (const raw of await scanFolder(folder)) {
         const real = posix(await fs.realpath(raw))
         if (!byPath.has(real)) byPath.set(real, { path: real, folder })
@@ -74,7 +81,7 @@ export async function discoverWorktrees(folders: readonly string[]): Promise<Dis
       errors.push({ folder, error: isMissing(err) ? 'folder does not exist' : errorMessage(err) })
     }
   }
-  return { found: [...byPath.values()], errors }
+  return { found: [...byPath.values()], mainFolders: [...mains.values()], errors }
 }
 
 /** Absolute path of the main checkout; null for a bare repo or when git cannot say. */

@@ -11,8 +11,10 @@ import {
   PanelTitle,
 } from "@/components/ui/panel";
 import { Tag } from "@/components/ui/tag";
-import { runFileUrl, testRunRoute } from "@/lib/paths";
+import { runFileUrl } from "@/lib/paths";
+import { useRunPlace } from "@/lib/run-place";
 import { useReview } from "@/state/review-context";
+import { withoutImages } from "./details/bug-markdown";
 import { EvidenceGallery } from "./EvidenceGallery";
 import { RunItemComments } from "./RunItemComments";
 import { useRunText } from "./useRunResource";
@@ -21,14 +23,13 @@ import { useRunText } from "./useRunResource";
 const AGREE_BODY = "Agree";
 
 function ScenarioChips({
-  sessionId,
   ids,
   scenarios,
 }: {
-  sessionId: string;
   ids: readonly string[];
   scenarios: readonly Scenario[];
 }) {
+  const place = useRunPlace();
   if (ids.length === 0) return null;
   return (
     <ul
@@ -38,7 +39,7 @@ function ScenarioChips({
       {ids.map((id) => (
         <li key={id}>
           <Link
-            to={testRunRoute(sessionId, "review", id)}
+            to={place.link(id)}
             className="inline-flex h-6 items-center rounded-full border-fine border-line bg-paper px-2.5 text-[11.5px] font-bold hover:bg-hover"
           >
             {scenarios.find((scenario) => scenario.id === id)?.title ?? id}
@@ -57,7 +58,7 @@ export interface BugDetailProps {
   jiraUrl: string | undefined;
 }
 
-/** The detail panel of a bug: its markdown, screenshots, Jira link, linked scenarios, and the Agree / Comment actions. */
+/** The detail panel of a bug: its markdown, screenshots (shown once: the markdown's own images are left out), Jira link, linked scenarios, and the Agree / Comment actions. */
 export function BugDetail({
   sessionId,
   bug,
@@ -101,7 +102,7 @@ export function BugDetail({
           onRetry={text.reload}
           errorLabel="Couldn't load the bug"
         >
-          <Markdown variant="untrusted" source={text.data ?? ""} />
+          <Markdown variant="untrusted" source={bug.screenshots.length > 0 ? withoutImages(text.data ?? "") : (text.data ?? "")} />
         </AsyncBoundary>
         {bug.screenshots.length > 0 && (
           <EvidenceGallery
@@ -110,7 +111,6 @@ export function BugDetail({
           />
         )}
         <ScenarioChips
-          sessionId={sessionId}
           ids={bug.scenarios}
           scenarios={scenarios}
         />
@@ -149,13 +149,12 @@ export function BugDetail({
 }
 
 export interface GapDetailProps {
-  sessionId: string;
   gap: Gap;
   scenarios: readonly Scenario[];
 }
 
 /** The detail panel of a known gap: status, the markdown of the index and the scenarios that hit it. */
-export function GapDetail({ sessionId, gap, scenarios }: GapDetailProps) {
+export function GapDetail({ gap, scenarios }: GapDetailProps) {
   return (
     <Panel aria-label={`Gap ${gap.title}`} role="region">
       <PanelHeader>
@@ -174,7 +173,6 @@ export function GapDetail({ sessionId, gap, scenarios }: GapDetailProps) {
           <p className="m-0 text-[13px] text-ink-muted">No description.</p>
         )}
         <ScenarioChips
-          sessionId={sessionId}
           ids={gap.scenarios}
           scenarios={scenarios}
         />

@@ -5,7 +5,7 @@ import { ThemeProvider } from '@/theme/ThemeProvider'
 import { SessionErrorBar } from './SessionErrorBar'
 
 describe('SessionErrorBar', () => {
-  it('has Sessions, the session id and the theme, nothing else', () => {
+  it('has Work, the session id and the theme, nothing else', () => {
     render(
       <ThemeProvider defaultTheme="light">
         <MemoryRouter>
@@ -14,9 +14,9 @@ describe('SessionErrorBar', () => {
       </ThemeProvider>,
     )
     const bar = screen.getByRole('banner')
-    expect(screen.getByRole('link', { name: 'Sessions' })).toHaveAttribute('href', '/d')
+    expect(screen.getByRole('link', { name: 'Work' })).toHaveAttribute('href', '/')
     expect(bar).toHaveTextContent('20260920-0800-qi-15301-a7c1')
-    expect(screen.getByRole('group', { name: 'Colour theme' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Theme:/ })).toBeInTheDocument()
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
   })
 })

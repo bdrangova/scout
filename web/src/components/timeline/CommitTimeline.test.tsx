@@ -38,21 +38,31 @@ describe('CommitTimeline', () => {
     expect(buttons[0]).toHaveAttribute('aria-pressed', 'true')
     expect(buttons[0]).toHaveAttribute('data-scope', 'full')
     expect(buttons[0]?.querySelector('.bg-selected')).not.toBeNull()
-    expect(within(strip).getByText('Full diff')).toHaveClass('font-bold')
-    expect(within(strip).getByText('6 files +272 −51')).toBeInTheDocument()
-    expect(within(strip).getByText(truncateSubject('add shell breadcrumb/title helpers, wire up BasePage'))).toBeInTheDocument()
-    expect(within(strip).getByText('2 files')).toBeInTheDocument()
-    // No branch chip and no ahead/behind pill: the pushed icon on each node carries the remote state.
+    // One slim line: the nodes carry no text of their own; the current scope is named beside the strip.
+    expect(within(strip).queryByText('Full diff')).not.toBeInTheDocument()
+    expect(screen.getByTestId('scope-name')).toHaveTextContent('Full diff 6 files +272 −51')
+    // No branch chip and no ahead/behind pill: the dashed line segments carry the remote state.
     expect(screen.queryByText(/origin\//)).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/not on origin/)).not.toBeInTheDocument()
     expect(screen.queryByLabelText(/not here$/)).not.toBeInTheDocument()
   })
 
-  it('marks a strip of two nodes or fewer as compact (one line at narrow widths) and a longer one not', () => {
-    const { rerender } = renderTimeline({ list: makeCommitList({ commits: [] }) })
-    expect(screen.getByRole('region', { name: 'Commits' })).toHaveAttribute('data-compact', 'true')
-    rerender({ list: makeCommitList() })
-    expect(screen.getByRole('region', { name: 'Commits' })).not.toHaveAttribute('data-compact')
+  it('names the current scope in text beside the strip: a commit by sha and subject, the uncommitted changes by their file count', () => {
+    const { rerender } = renderTimeline({ selected: COMMIT_SHAS.last })
+    expect(screen.getByTestId('scope-name')).toHaveTextContent(`${COMMIT_SHAS.last.slice(0, 7)} Fix the day count`)
+    rerender({ selected: 'uncommitted' })
+    expect(screen.getByTestId('scope-name')).toHaveTextContent('Uncommitted 2 files')
+    rerender({ selected: COMMIT_SHAS.first })
+    expect(screen.getByTestId('scope-name')).toHaveTextContent(truncateSubject('add shell breadcrumb/title helpers, wire up BasePage'))
+  })
+
+  it('turns every node off with the reason as a tooltip when the strip does not apply (the diagram shows the full change)', async () => {
+    renderTimeline({ disabledReason: 'The diagram always shows the full change' })
+    const region = screen.getByRole('region', { name: 'Commits' })
+    expect(region).toHaveAttribute('aria-disabled', 'true')
+    for (const button of within(screen.getByTestId('commit-strip')).getAllByRole('button')) expect(button).toBeDisabled()
+    await userEvent.setup().hover(region)
+    expect(await tooltipContent()).toHaveTextContent('The diagram always shows the full change')
   })
 
   it('draws the line from Full diff through the commits to Uncommitted, dashed into unpushed ones', () => {
@@ -80,10 +90,8 @@ describe('CommitTimeline', () => {
     expect(reload).toHaveBeenCalledOnce()
   })
 
-  it('marks pushed and unpushed commits on each node and draws the merge node differently', () => {
+  it('draws the merge node differently', () => {
     renderTimeline()
-    expect(screen.getAllByRole('img', { name: 'Pushed to origin/bojana-QI-15472-trial-bar' })).toHaveLength(2)
-    expect(screen.getAllByRole('img', { name: 'Not pushed yet' })).toHaveLength(1)
     const merge = screen.getByRole('button', { name: /^Merge commit/ })
     expect(merge.querySelector('.lucide-git-merge')).not.toBeNull()
     const plain = screen.getByRole('button', { name: /^Commit .*Fix the day count/ })
@@ -128,8 +136,6 @@ describe('CommitTimeline', () => {
   it('marks every commit unpushed when the branch has no remote, dashed all the way', () => {
     const list = makeCommitList({ remote: { ref: null, ahead: 3, behind: 0 }, commits: [makeCommit({ sha: COMMIT_SHAS.first, pushed: false })] })
     renderTimeline({ list })
-    expect(screen.getAllByRole('img', { name: 'Not pushed yet' })).toHaveLength(1)
-    expect(screen.queryByRole('img', { name: /^Pushed to/ })).not.toBeInTheDocument()
     const segments = [...screen.getByTestId('commit-strip').querySelectorAll<HTMLElement>('span[data-segment]')].map((segment) => segment.dataset['segment'])
     expect(new Set(segments)).toEqual(new Set(['dashed']))
   })
@@ -164,7 +170,7 @@ describe('CommitTimeline', () => {
     expect(performance.now() - start).toBeLessThan(4000)
     const items = screen.getByTestId('commit-strip').querySelectorAll('li')
     expect(items).toHaveLength(152)
-    // Every column has the same width, so the segments meet at the centres.
+    // Every node has the same width, so the segments meet at the centres.
     expect(new Set([...items].map((item) => item.className)).size).toBe(1)
   })
 })

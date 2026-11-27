@@ -96,6 +96,20 @@ describe('servablePaths', () => {
     )
   })
 
+  it('serves the before / after captures of steps, normalised like evidence', async () => {
+    const roots = await resolveRoots(manifest, runPath, index)
+    const first = index.scenarios[0]
+    if (!first) throw new Error('no scenario')
+    const paired = TestRunIndexSchema.parse({
+      ...index,
+      mode: 'fix',
+      scenarios: [{ ...first, steps: [{ before: { image: 'run:pair/./b.png' }, after: { image: 'run:pair/a.png', video: 'run:pair/a.mp4' } }] }, ...index.scenarios.slice(1)],
+    })
+    const served = servablePaths(paired, roots)
+    expect(['run:pair/b.png', 'run:pair/a.png', 'run:pair/a.mp4'].every((ref) => served.has(ref))).toBe(true)
+    expect(served.has('run:pair/../x.png')).toBe(false)
+  })
+
   it('leaves out refs whose alias has no root', () => {
     expect([...servablePaths(index, { run: '/x' })].every((ref) => ref.startsWith('run:'))).toBe(true)
   })
@@ -117,6 +131,14 @@ describe('scenarioFingerprint', () => {
     expect(scenarioFingerprint(scenario({ status: 'fail' }), stats(10))).not.toBe(baseline)
     expect(scenarioFingerprint(scenario({ steps: [{ action: 'other' }] }), stats(10))).not.toBe(baseline)
     expect(scenarioFingerprint(scenario({ logs: [], notes: 'changed' }), stats(10))).toBe(baseline)
+  })
+
+  it('follows the size of a step capture and whether it exists', () => {
+    const steps = [{ after: { image: 'run:pair/a.png' } }]
+    const withSize = (size: number | null) => scenarioFingerprint(scenario({ steps }), new Map([...stats(10), ['run:pair/a.png', size === null ? null : { size }]]))
+    expect(withSize(5)).toBe(withSize(5))
+    expect(withSize(6)).not.toBe(withSize(5))
+    expect(withSize(null)).not.toBe(withSize(5))
   })
 })
 

@@ -53,7 +53,7 @@ function SavedNote({ root, body, kind, onEdit }: { root: PrCommentView; body: st
           label={`your ${what} on ${author}'s comment`}
           badges={
             <>
-              <Tag size="sm" title={kind === 'instruction' ? 'Sent to Claude with your next submit; never posted' : 'Posted to GitHub when you submit'}>
+              <Tag size="sm" title={kind === 'instruction' ? 'Sent to Claude with your next send; never posted' : 'Posted to GitHub when you send'}>
                 {kind === 'instruction' ? 'Instruction for Claude' : 'Reply to post on GitHub'}
               </Tag>
               <Tag size="sm" tone="info" data-pr-queued>
@@ -145,8 +145,8 @@ function ReplyEditor({ root, editing, onEditingChange }: { root: PrCommentView; 
     ? kind === 'instruction'
       ? 'Instruction for Claude · not sent'
       : 'Reply · not posted'
-    : kind === 'instruction' ? 'Instruction for Claude · sent with your next submit' : isProposal ? 'Proposed reply from Claude' : 'Reply to post on GitHub · posted when you submit'
-  const hint = isProposal ? 'Not queued yet · use it to post it when you submit' : null
+    : kind === 'instruction' ? 'Instruction for Claude · sent with your next send' : isProposal ? 'Proposed reply from Claude' : 'Reply to post on GitHub · posted when you send'
+  const hint = isProposal ? 'Not queued yet · use it to post it when you send' : null
   return (
     <div data-pr-reply-box={kind} data-queued={draft !== null && !stale ? '' : undefined} data-stale={stale ? '' : undefined} className="flex flex-col gap-1.5 border-t-fine border-line pt-1.5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

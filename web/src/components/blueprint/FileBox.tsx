@@ -1,6 +1,7 @@
 import type { BlueprintMember, BlueprintMemberChange } from '@scout/shared'
 import { PencilLine } from 'lucide-react'
 import { ChangeBar } from '@/components/files/ChangeBar'
+import { NoteCount } from '@/components/journal/NoteCount'
 import { fileTypeClass, fileTypeOf } from '@/lib/file-type'
 import { formatAdditions, formatDeletions } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -110,6 +111,7 @@ export function FileBox({ info, center, showOutside, onOpenFile, onOpenMember, o
           <span className="text-red">{formatDeletions(info.deletions)}</span>
         </span>
         <CommentCount count={info.comments} />
+        <NoteCount count={file.notes} />
         {file.related && !center && (
           <button
             type="button"

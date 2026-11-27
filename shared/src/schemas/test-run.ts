@@ -56,14 +56,36 @@ export const LogExcerptSchema = z
   })
 export type LogExcerpt = z.infer<typeof LogExcerptSchema>
 
+/** One side of a before/after pair: a screenshot and/or a video of the step, paths as in `EvidenceRef`. */
+export const CaptureSchema = z.object({
+  image: RunRefSchema.optional(),
+  video: RunRefSchema.optional(),
+  caption: z.string().optional(),
+})
+export type Capture = z.infer<typeof CaptureSchema>
+
 export const StepSchema = z.object({
   label: z.string().optional(),
   action: z.string().optional(),
   expected: z.string().optional(),
   observed: z.string().optional(),
+  /** Free text; the review shows a pass / fail chip when it reads `pass` or `fail`. */
   result: z.string().optional(),
+  /** The step on the base checkout, and on the branch. A step with only one of them is "before only" / "new on branch". */
+  before: CaptureSchema.optional(),
+  after: CaptureSchema.optional(),
 })
 export type Step = z.infer<typeof StepSchema>
+
+/** Every path the steps' before / after captures name (images and videos), in step order. */
+export function stepCaptureRefs(steps: readonly Step[] | undefined): string[] {
+  return (steps ?? []).flatMap((step) => [step.before, step.after].flatMap((capture) => [capture?.image, capture?.video].filter((ref): ref is string => ref !== undefined)))
+}
+
+/** `fix`: bug reproduces before, fixed after. `change`: old vs new. `feature`: after only. `test`: plain steps with pass / fail. */
+export const TEST_RUN_MODES = ['fix', 'change', 'feature', 'test'] as const
+export const TestRunModeSchema = z.enum(TEST_RUN_MODES)
+export type TestRunMode = z.infer<typeof TestRunModeSchema>
 
 const panelBase = {
   title: z.string().optional(),
@@ -211,6 +233,11 @@ export const TestRunIndexSchema = z
     title: z.string().min(1),
     feature: z.string().nullable(),
     area: z.string().nullable(),
+    /** What kind of test this is; absent = a plain run (flat evidence, no before / after labels). */
+    mode: TestRunModeSchema.optional(),
+    /** Where the "before" and the "after" captures came from (checkout or branch names), shown on the compare labels. */
+    base: z.string().optional(),
+    branch: z.string().optional(),
     createdAt: isoDate,
     updatedAt: isoDate,
     publishedBy: z.object({ plan: PublishedBySchema.optional(), dataSetup: PublishedBySchema.optional(), run: PublishedBySchema.optional() }),

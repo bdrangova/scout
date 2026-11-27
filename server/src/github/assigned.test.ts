@@ -85,6 +85,44 @@ describe('AssignedPrs', () => {
     expect(res.errors).toEqual([{ repo: 'acme/api', error: 'HTTP 404: Not Found' }])
   })
 
+  it('tries again when GitHub fails on its side, and does not retry a real refusal', async () => {
+    let tries = 0
+    const bad = () => {
+      throw new GhCommandError('no', { stderr: 'HTTP 502: 502 Bad Gateway (https://api.github.com/graphql)', missing: false })
+    }
+    const { gh, calls } = fakeGh({ lists: { 'acme/web': () => ((tries += 1) < 3 ? bad() : [ghPr(1, [{ __typename: 'User', login: 'Me' }])]) } })
+    const res = await new AssignedPrs(gh, Date.now, 0).get({ ...settings, repos: ['acme/web', 'acme/api'] }, false, none)
+    expect(res.assignedToMe.map((p) => p.number)).toEqual([1])
+    expect(calls.filter((call) => call.includes('acme/web'))).toHaveLength(3)
+    // A 404 is an answer, not a hiccup: asked once.
+    expect(calls.filter((call) => call.includes('acme/api'))).toHaveLength(1)
+  })
+
+  it('keeps the last good list while GitHub keeps failing, reports the error and asks again on the next load', async () => {
+    let down = false
+    const { gh, calls } = fakeGh({
+      lists: {
+        'acme/web': () => {
+          if (down) throw new GhCommandError('no', { stderr: 'HTTP 502: 502 Bad Gateway', missing: false })
+          return [ghPr(1, [{ __typename: 'User', login: 'Me' }])]
+        },
+        'acme/api': () => [],
+      },
+    })
+    const prs = new AssignedPrs(gh, Date.now, 0)
+    await prs.get(settings, false, none)
+    down = true
+    const failed = await prs.get(settings, true, none)
+    expect(failed.assignedToMe.map((p) => p.number)).toEqual([1])
+    expect(failed.errors).toEqual([{ repo: 'acme/web', error: 'HTTP 502: 502 Bad Gateway' }])
+    // The failed answer is not kept for the 60 s: the next plain load asks GitHub again.
+    const before = calls.length
+    down = false
+    const again = await prs.get(settings, false, none)
+    expect(calls.length).toBeGreaterThan(before)
+    expect(again.errors).toEqual([])
+  })
+
   it('reports no-repos without calling gh', async () => {
     const { gh, calls } = fakeGh({})
     const res = await new AssignedPrs(gh).get({ repos: [], teams: settings.teams }, false, none)

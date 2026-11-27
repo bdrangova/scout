@@ -8,7 +8,7 @@ import { PrCommentCountsSchema, PrSummarySchema } from './pr-comments.ts'
 import { ResolutionSchema, ResolutionsSchema } from './resolutions.ts'
 import { CommentSchema, DecisionSchema, ReviewSchema } from './review.ts'
 import { SentSnapshotSchema } from './sent.ts'
-import { ScenarioSchema, TestRunIndexSchema } from './test-run.ts'
+import { ScenarioSchema, TestRunIndexSchema, TestRunModeSchema } from './test-run.ts'
 import { PrReviewReportSchema } from './pr-review.ts'
 import { WorkingTreeSchema } from './tree.ts'
 
@@ -58,6 +58,8 @@ export const SessionSummarySchema = z.object({
   pr: PrSummarySchema.nullable().optional(),
   /** PR reviews only: In progress, Commented or Approved (`review/pr-status.json`). */
   prStatus: PrReviewStatusSchema.optional(),
+  /** PR reviews only: how many findings the report has and who wrote the PR (null while the report has no overview). */
+  prReview: z.object({ findings: nonNegativeInt, author: z.string().nullable() }).optional(),
 })
 export type SessionSummary = z.infer<typeof SessionSummarySchema>
 
@@ -69,6 +71,8 @@ export const TestRunSummarySchema = z.object({
   /** The latest of manifest, review, resolutions and the run index. */
   updatedAt: isoDate,
   run: z.object({ repo: z.string(), feature: z.string().nullable(), area: z.string().nullable() }),
+  /** The run's before / after mode, when its index names one. */
+  mode: TestRunModeSchema.optional(),
   tickets: z.array(TicketSchema),
   status: SessionStatusSchema,
   counts: z.object({
@@ -210,6 +214,8 @@ export const StoreEventSchema = z.discriminatedUnion('type', [
   }),
   /** A not-started PR review was created, removed or claimed (`<home>/pr-pending/`). */
   z.object({ type: z.literal('pr-pending.updated') }),
+  /** The worktree list was recomputed in the background and differs from the answer last served. */
+  z.object({ type: z.literal('worktrees.updated') }),
 ])
 export type StoreEvent = z.infer<typeof StoreEventSchema>
 

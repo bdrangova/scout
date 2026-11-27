@@ -1,71 +1,62 @@
 import type { Mode } from '@scout/shared'
-import { GalleryHorizontal, LayoutGrid, Rows3, type LucideIcon } from 'lucide-react'
+import { LayoutGrid, PanelTop, type LucideIcon } from 'lucide-react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { Kbd } from '@/components/ui/kbd'
 import { Segmented } from '@/components/ui/segmented'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { MODE_LABELS, MODE_PARAM, modeSearch, parseMode, parseRunMode } from '@/lib/mode'
-import { sessionFilesRoute, testRunRoute } from '@/lib/paths'
+import { modeSearch } from '@/lib/mode'
 import { useSessionContext } from '@/lib/session-context'
 import { cn } from '@/lib/utils'
-import { useShellConfig } from './shell-config'
+import { rememberView, viewOf, type ViewScope } from '@/lib/view-memory'
 
-const MODE_ICONS: Record<Mode, LucideIcon> = { scroll: Rows3, swipe: GalleryHorizontal, grid: LayoutGrid }
-
-/** The hotkey the tooltip shows: `S` flips swipe/scroll, `G` opens the grid. */
-const MODE_KEYS: Record<Mode, string> = { scroll: 'S', swipe: 'S', grid: 'G' }
-
-// scroll is hidden for now, still reachable via ?mode=scroll (re-enable by adding 'scroll' back here)
-const VISIBLE_MODES: readonly Mode[] = ['swipe', 'grid']
+/** Grid | Full, the same two words, icons and keys as the Spec, Evidence and Review switches; `scroll` and `swipe` are both the stored words for Full. */
+const OPTIONS: readonly { mode: Mode; view: 'grid' | 'full'; label: string; key: string; Icon: LucideIcon }[] = [
+  { mode: 'grid', view: 'grid', label: 'Grid', key: 'G', Icon: LayoutGrid },
+  { mode: 'swipe', view: 'full', label: 'Full', key: 'F', Icon: PanelTop },
+]
 
 /**
- * Swipe | Grid as a flat chooser (icons below `xl`, icons and words from `xl`) (`Segmented` look, links inside). Writes `?mode=`
- * on the files route (keeping the current file and the commit scope when already there); in a test run on the review
- * route (keeping the current scenario; `?mode=scroll` reads as swipe), or on `pathname` when the page (Gaps, Logs, Data
- * setup, from the session header) names its own. The Spec and Extras pages pass their own `modes` (Scroll | Grid): a
- * `?mode=` outside them reads as the first. Needs a `TooltipProvider`.
+ * Grid | Full for a PR review's Findings and Summary pages, in the session bar (icons below `xl`, icons and words from `xl`; `Segmented`
+ * look, links inside). Writes `?mode=` on the current page, replacing the history entry, and remembers the choice per page and session
+ * like the other switches. `fullMode` is the word the page stores for Full (`swipe` for the Findings deck, `scroll` for the Summary).
+ * Needs a `TooltipProvider`.
  */
-export function ModeToggle({ pathname: fixedPathname, modes }: { pathname?: string; modes?: readonly Mode[] } = {}) {
+export function ModeToggle({ scope, fullMode }: { scope: Extract<ViewScope, 'findings' | 'summary'>; fullMode: Extract<Mode, 'swipe' | 'scroll'> }) {
   const { sessionId } = useSessionContext()
-  const location = useLocation()
+  const { pathname } = useLocation()
   const [searchParams] = useSearchParams()
-  const testRun = useShellConfig().kind === 'test-run'
-  const parsed = testRun ? parseRunMode(searchParams.get(MODE_PARAM)) : parseMode(searchParams.get(MODE_PARAM))
-  const shown = modes ?? VISIBLE_MODES
-  const mode = modes === undefined || modes.includes(parsed) ? parsed : modes[0]
-  const base = testRun ? testRunRoute(sessionId, 'review') : sessionFilesRoute(sessionId)
-  const pathname = fixedPathname ?? (location.pathname.startsWith(base) ? location.pathname : base)
+  const current = viewOf(searchParams, scope, sessionId)
 
   return (
-    <Segmented aria-label="Review mode" data-slot="mode-toggle">
-      {shown.map((candidate) => {
-        const active = candidate === mode
-        const Icon = MODE_ICONS[candidate]
+    <Segmented aria-label={scope === 'findings' ? 'Findings view' : 'Summary view'} data-slot="mode-toggle">
+      {OPTIONS.map(({ mode, view, label, key, Icon }) => {
+        const active = view === current
         return (
-          <Tooltip key={candidate}>
+          <Tooltip key={view}>
             <TooltipTrigger
               render={
                 <Link
-                  to={{ pathname, search: modeSearch(searchParams, candidate) }}
+                  to={{ pathname, search: modeSearch(searchParams, view === 'full' ? fullMode : mode) }}
                   replace
-                  aria-label={MODE_LABELS[candidate]}
-                  title={MODE_LABELS[candidate]}
+                  onClick={() => rememberView(scope, sessionId, view)}
+                  aria-label={label}
+                  title={`${label} (${key})`}
                   aria-current={active ? 'true' : undefined}
                   className={cn(
-                    'inline-flex h-[26px] items-center justify-center gap-1.5 rounded-sm px-[9px] text-[12.5px] font-bold text-ink xl:px-[11px] transition-colors hover:bg-hover',
-                    'aria-[current=true]:bg-selected aria-[current=true]:text-on-selected aria-[current=true]:hover:bg-selected',
+                    'inline-flex h-[26px] items-center justify-center gap-1.5 rounded-sm px-[9px] max-[520px]:px-[7px] text-[12.5px] font-bold text-ink xl:px-[11px] transition-colors hover:bg-hover',
+                    'relative z-[1] aria-[current=true]:bg-transparent aria-[current=true]:text-on-selected aria-[current=true]:hover:bg-transparent',
                   )}
                 />
               }
             >
               <Icon className="size-[15px]" aria-hidden />
               <span aria-hidden className="hidden xl:inline">
-                {MODE_LABELS[candidate]}
+                {label}
               </span>
             </TooltipTrigger>
             <TooltipContent side="bottom">
-              {MODE_LABELS[candidate]}
-              <Kbd>{MODE_KEYS[candidate]}</Kbd>
+              {label}
+              <Kbd>{key}</Kbd>
             </TooltipContent>
           </Tooltip>
         )

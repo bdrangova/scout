@@ -1,6 +1,6 @@
-// `scout pr-reply [--session <id>] [--dry-run]`: posts the replies the user approved with their last Submit to the
+// `scout pr-reply [--session <id>] [--dry-run]`: posts the replies the user approved with their last Send to the
 // GitHub threads, through `gh`. The only source of text is the latest sent snapshot (review/sent/*.json, `prReplies`
-// of kind `reply`): never a proposed reply, never a draft that was not submitted.
+// of kind `reply`): never a proposed reply, never a draft that was not sent.
 import path from 'node:path'
 import type { Command } from 'commander'
 import { SCHEMA_VERSION, type PrReplies, type SentPrReply } from '@scout/shared'
@@ -89,9 +89,9 @@ export async function prReply(options: PrReplyOptions): Promise<PrReplyResult> {
       result.outcomes.push({ commentId: entry.commentId, status: 'skipped', reason: 'the draft is an instruction for Claude, not a reply: never posted' })
       continue
     }
-    // The Submit is the approval of exactly this text: a draft removed or edited since needs a new Submit.
+    // The Send is the approval of exactly this text: a draft removed or edited since needs a new Send.
     if (stored === undefined || stored.body !== entry.body) {
-      result.outcomes.push({ commentId: entry.commentId, status: 'skipped', reason: stored === undefined ? 'the draft was removed since the last Submit' : 'the draft was edited since the last Submit: submit again to approve the new text' })
+      result.outcomes.push({ commentId: entry.commentId, status: 'skipped', reason: stored === undefined ? 'the draft was removed since the last Send' : 'the draft was edited since the last Send: send again to approve the new text' })
       continue
     }
     const endpoint = replyRequest(repo, number, entry.commentId, comment.githubId)
@@ -120,8 +120,8 @@ async function markPosted(dir: string, sessionId: string, entry: SentPrReply, no
 }
 
 export function formatPrReply(result: PrReplyResult): string {
-  if (result.sentAt === null) return 'nothing was submitted yet: no replies to post'
-  if (result.outcomes.length === 0) return `the last Submit (${result.sentAt}) approved no replies to post`
+  if (result.sentAt === null) return 'nothing was sent yet: no replies to post'
+  if (result.outcomes.length === 0) return `the last Send (${result.sentAt}) approved no replies to post`
   const lines = result.outcomes.map((o) => {
     if (o.status === 'posted') return `${o.commentId}: posted${o.url === null ? '' : ` ${o.url}`}`
     if (o.status === 'would-post') return `${o.commentId}: would post (${o.target})`
@@ -143,7 +143,7 @@ interface PrReplyFlags {
 export function registerPrReply(program: Command): void {
   program
     .command('pr-reply')
-    .description('Post replies approved in the last Submit to their GitHub threads, via gh')
+    .description('Post replies approved in the last Send to their GitHub threads, via gh')
     .option('--session <id>', 'session id (default: the open session for this branch)')
     .option('--repo <path>', 'path inside the repository (default: cwd)')
     .option('--dry-run', 'print what would be posted without calling GitHub')

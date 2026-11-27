@@ -6,7 +6,7 @@ import { STATUS_TONE } from '@/lib/status-tone'
 import { cn } from '@/lib/utils'
 
 interface StatusPillProps {
-  summary: Pick<SessionSummary, 'status' | 'progress' | 'openComments' | 'lastSend'>
+  summary: Pick<SessionSummary, 'status' | 'progress' | 'openComments' | 'lastSend'> & { kind?: string | undefined }
   /** Show the short status word beside the icon (the sessions list); the full wording stays the accessible name. */
   showWord?: boolean
   className?: string
@@ -19,7 +19,7 @@ interface StatusPillProps {
 export function StatusPill({ summary, showWord = false, className }: StatusPillProps) {
   const { status } = summary
   const spec = statusPill(summary)
-  const { icon: Icon, noticeClass } = STATUS_TONE.session(status)
+  const { icon: Icon, noticeClass } = STATUS_TONE.session(status, summary.kind)
   const openComments = status === 'updated' ? summary.openComments : 0
   const solo = !showWord && openComments === 0
   return (

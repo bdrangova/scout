@@ -1,5 +1,7 @@
 import { MonitorIcon, MoonIcon, SunIcon } from 'lucide-react'
-import { Segmented, SegmentedItem } from '@/components/ui/segmented'
+import { HEADER_ICON_CLASS } from '@/components/layout/AppHeader'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { THEME_SETTINGS, type ThemeSetting } from './theme'
 import { useTheme } from './useTheme'
 
@@ -10,25 +12,21 @@ interface ThemeToggleProps {
   className?: string
 }
 
-/** Light / dark / system chooser; icon-only, each item carries its label for screen readers and tooltips. */
+/** One icon button that cycles light, dark, system; the icon and tooltip name the current setting. */
 export function ThemeToggle({ className }: ThemeToggleProps) {
   const { theme, setTheme } = useTheme()
+  const next = THEME_SETTINGS[(THEME_SETTINGS.indexOf(theme) + 1) % THEME_SETTINGS.length] ?? 'light'
+  const Icon = ICON[theme]
   return (
-    <Segmented aria-label="Colour theme" className={className} data-slot="theme-toggle">
-      {THEME_SETTINGS.map((setting) => {
-        const Icon = ICON[setting]
-        return (
-          <SegmentedItem
-            key={setting}
-            pressed={theme === setting}
-            onClick={() => setTheme(setting)}
-            aria-label={LABEL[setting]}
-            title={LABEL[setting]}
-          >
-            <Icon aria-hidden />
-          </SegmentedItem>
-        )
-      })}
-    </Segmented>
+    <Button
+      size="icon-sm"
+      aria-label={`Theme: ${LABEL[theme]}`}
+      title={`Theme: ${LABEL[theme]} (click for ${LABEL[next]})`}
+      onClick={() => setTheme(next)}
+      className={cn(HEADER_ICON_CLASS, className)}
+      data-slot="theme-toggle"
+    >
+      <Icon aria-hidden />
+    </Button>
   )
 }

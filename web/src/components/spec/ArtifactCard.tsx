@@ -8,11 +8,13 @@ import { SpecCardShell } from './SpecCardShell'
 export interface ArtifactCardProps {
   item: SpecItem
   sessionId: string
+  /** Opens the comment box from the page's Comment button instead of the folded row. */
+  commentFocusToken?: number
   className?: string
 }
 
 /** An exported claude.ai artifact, rendered in the sandbox; the live page cannot be embedded. */
-export function ArtifactCard({ item, sessionId, className }: ArtifactCardProps) {
+export function ArtifactCard({ item, sessionId, commentFocusToken, className }: ArtifactCardProps) {
   const content = useContent(sessionId, 'spec', item.path)
   return (
     <SpecCardShell
@@ -20,6 +22,7 @@ export function ArtifactCard({ item, sessionId, className }: ArtifactCardProps) 
       icon={Package}
       item={item}
       className={className}
+      commentFocusToken={commentFocusToken}
       title={item.title}
       actions={
         item.url && (

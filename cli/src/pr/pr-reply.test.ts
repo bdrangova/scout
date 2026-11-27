@@ -85,7 +85,7 @@ describe('scout pr-reply', () => {
 
   it('never posts a second time, nor a proposed reply, a draft not in the snapshot, an instruction or an unknown comment', async () => {
     await writeSent(T2, [reply('rc1', 'Posted before.'), reply('rc2', 'Instruction text', 'instruction'), reply('rc999', 'Not ours.'), reply('rc4', 'In a thread.')])
-    await writeDrafts({ rc1: draft('Posted before.', { postedAt: T1 }), rc2: draft('Not submitted yet'), ic3: draft('Draft, never submitted') })
+    await writeDrafts({ rc1: draft('Posted before.', { postedAt: T1 }), rc2: draft('Not sent yet'), ic3: draft('Draft, never sent') })
     await resolvePrComments({ home, id: SESSION_ID, items: [{ comment: 'rc2', status: 'addressed', note: 'done', reply: 'PROPOSED only' }] })
     const { gh, calls } = stubGh()
     const result = await run(gh)
@@ -98,9 +98,9 @@ describe('scout pr-reply', () => {
     expect(formatPrReply(result)).toContain('0 posted, 3 skipped, 0 failed')
   })
 
-  it('skips a draft that was edited or removed after the Submit', async () => {
+  it('skips a draft that was edited or removed after the Send', async () => {
     await writeSent(T2, [reply('rc1', 'Approved text'), reply('rc2', 'Approved too')])
-    await writeDrafts({ rc1: draft('Edited after the submit') })
+    await writeDrafts({ rc1: draft('Edited after the send') })
     const { gh, calls } = stubGh()
     const result = await run(gh)
     expect(calls).toEqual([])
@@ -145,9 +145,9 @@ describe('scout pr-reply', () => {
     expect((await readDrafts()).replies.rc1?.postedAt).toBeNull()
   })
 
-  it('says so when nothing was submitted or the last Submit approved no replies', async () => {
+  it('says so when nothing was sent or the last Send approved no replies', async () => {
     const { gh, calls } = stubGh()
-    expect(formatPrReply(await run(gh))).toBe('nothing was submitted yet: no replies to post')
+    expect(formatPrReply(await run(gh))).toBe('nothing was sent yet: no replies to post')
     await writeSent(T2, [reply('rc2', 'an instruction', 'instruction')])
     expect(formatPrReply(await run(gh))).toContain('approved no replies')
     expect(calls).toEqual([])

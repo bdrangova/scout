@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { VideoPlayer } from "@/components/evidence/VideoPlayer";
 import { formatDuration } from "@/lib/format";
 import { runFileUrl } from "@/lib/paths";
+import { cn } from "@/lib/utils";
 
 function ignoreTime() {}
 
@@ -22,6 +23,8 @@ export interface RunVideoProps {
   comments?: CommentWithStatus[];
   /** Shows "Comment at 0:42" when given. */
   onCommentAt?: (seconds: number) => void;
+  /** Fill the height the parent gives (the Review's Full view) instead of the player's own height. */
+  className?: string;
 }
 
 /** The shared `VideoPlayer` on a run file, with chapter buttons that seek it. */
@@ -32,6 +35,7 @@ export function RunVideo({
   chapters = [],
   comments = [],
   onCommentAt,
+  className,
 }: RunVideoProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const sorted = [...chapters].sort((a, b) => a.atSec - b.atSec);
@@ -40,7 +44,7 @@ export function RunVideo({
     if (video) video.currentTime = seconds;
   }
   return (
-    <figure data-slot="run-video" className="m-0 flex min-w-0 flex-col gap-2">
+    <figure data-slot="run-video" className={cn("m-0 flex min-w-0 flex-col gap-2", className)}>
       <VideoPlayer
         src={runFileUrl(sessionId, path)}
         videoRef={videoRef}

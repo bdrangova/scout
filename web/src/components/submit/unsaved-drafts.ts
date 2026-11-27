@@ -1,11 +1,12 @@
 import type { UnsavedDraft } from '@/lib/comment-drafts'
 import { encodePath, splitPath } from '@/lib/paths'
+import { documentSearch } from '@/lib/spec-docs'
 import { evidenceRefsOf, isTestRunSection, type SectionDetail } from './open-comments-sections'
 
 export interface DraftLink {
   key: string
   label: string
-  /** Where the composer is, relative to the Submit page (use with `relative="path"`). */
+  /** Where the composer is, relative to a page of the session (resolved by `useSessionLink`). */
   to: string
 }
 
@@ -25,7 +26,7 @@ export function draftLinks(drafts: readonly UnsavedDraft[], detail: SectionDetai
       case 'evidence':
         return { key: `evidence:${ref}`, label: code?.evidence.find((item) => item.path === ref)?.caption ?? ref, to: `../evidence/${encodePath(ref)}` }
       case 'spec':
-        return { key: `spec:${ref}`, label: code?.spec.find((item) => item.path === ref)?.title ?? ref, to: '../spec' }
+        return { key: `spec:${ref}`, label: code?.spec.find((item) => item.path === ref)?.title ?? ref, to: `../spec${documentSearch(`spec:${ref}`)}` }
       case 'scenario':
         return { key: `scenario:${ref}`, label: (isTestRunSection(detail) ? detail.scenarios.find((scenario) => scenario.id === ref)?.title : undefined) ?? ref, to: `../review/${encodePath(ref)}` }
       case 'run-file': {
@@ -37,7 +38,7 @@ export function draftLinks(drafts: readonly UnsavedDraft[], detail: SectionDetai
       case 'log':
         return { key: `log:${ref}`, label: (isTestRunSection(detail) ? detail.index.logs?.find((log) => log.path === ref)?.label : undefined) ?? ref, to: '../logs' }
       case 'extra':
-        return { key: `extra:${ref}`, label: code?.extras.find((item) => item.path === ref)?.title ?? ref, to: '../extras' }
+        return { key: `extra:${ref}`, label: code?.extras.find((item) => item.path === ref)?.title ?? ref, to: `../spec${documentSearch(`extra:${ref}`)}` }
     }
   })
 }

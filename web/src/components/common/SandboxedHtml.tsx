@@ -111,7 +111,7 @@ export function SandboxedHtml({ html, title, maxHeight = 1200, className }: Sand
         className="w-full rounded-xl border-fine border-line bg-paper"
       />
       <div className="flex justify-end">
-        <Button size="icon-sm" aria-label="Open in new tab" title="Open in new tab" onClick={() => openInNewTab(html)}>
+        <Button size="icon-sm" aria-label="Open in new tab" onClick={() => openInNewTab(html)}>
           <ExternalLink aria-hidden />
         </Button>
       </div>

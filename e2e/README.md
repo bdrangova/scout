@@ -20,8 +20,8 @@ What it covers, in order (one serial `describe`, one shared page):
 3. Reload: the verdicts survive (autosave); `review/review.json` holds one approved and one rejected entry, each pinned to a
    16-hex `fingerprint`, and one comment.
 4. Live update: the spec appends a line to `src/app.ts` in the fixture repo; within 5 s the "N files changed on disk" toast
-   (or the card's "changed just now" chip) shows and the header's `+N` additions figure changes.
-5. Submit with "Request changes": no confirmation step; the "Feedback pending" panel shows the `/scout-apply-review` command.
+   (or the card's "changed just now" chip) shows and the bottom bar's `+N` additions figure changes. The progress (`2 of 12 reviewed`) is read from the bar's "Review progress".
+5. Send with "Request changes" from the Send sheet (`/submit` opens Changes with the sheet over it): no confirmation step; the "Feedback pending" panel shows the `/scout-apply-review` command.
 6. On disk: `review/sent/*.json|.md|.patch` and the comment in `review/review.json` is stamped `sentAt`.
 
 What it resets so it is repeatable (the store is rebuilt per run anyway, so these only matter within one run):

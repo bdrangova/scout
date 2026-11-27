@@ -1,8 +1,8 @@
 # PR review
 
-PR review is the third session tab, at `/pr`. It reuses the Development session list, search, status filters, list/grid layouts, archive with Undo, archived list, Restore and confirmed Delete. PR sessions use the same `/s/:id/files` shell, with the tab labeled Review, full changed-file tree, commit scopes, Swipe/Scroll/Grid, file verdicts, draft-with-verdict behavior, Undo and manual line/range comments.
+PR review is the Inbox, at `/pr`: other people's PRs nobody started; a started review leaves the Inbox and shows on Work like any other session. PR sessions use the same `/s/:id` shell, with the tabs Summary, Changes and Findings, full changed-file tree, commit scopes, Swipe/Grid, file verdicts, draft-with-verdict behavior, Undo and manual line/range comments.
 
-`scout install --repo <path>` installs `scout-pr-review` for Claude (`.claude/skills`) and Codex (`.agents/skills`). Ask for a PR review in that session, optionally naming an ordered skill chain. Without one it uses `default-code-review`, installed next to it, which looks for real regressions; `scout-pr-review` then reproduces the actionable findings with `/reproduce`. The dashboard only consumes the report; it does not choose or run skills.
+`scout install --repo <path>` installs `scout-pr-review` for Claude (`.claude/skills`) and Codex (`.agents/skills`). Ask for a PR review in that session, optionally naming an ordered skill chain. Without one it uses the built-in default reviewer (reviewer name `default-code-review`, `references/default-review.md` of `scout-pr-review`), which looks for real regressions; `scout-pr-review` then reproduces the actionable findings with `/run-app reproduce`. The dashboard only consumes the report; it does not choose or run skills.
 
 ## Summary page
 
@@ -11,7 +11,7 @@ change (feature, fix, refactor, chore, docs, tests) and the areas it touches (se
 infra, build, dependencies). The badges are one shared set so other modules can show the same ones. The card also
 lists author, branches, commit count, size, labels and the linked Jira tickets. Below it come the PR description
 and the changed files (each opens that file on the Review page), in scroll or grid, each card collapsible. A ticket
-saved by `/jira-snapshot` shows in full; a ticket link only accepts http(s) addresses.
+saved by `/scout-development-review jira` shows in full; a ticket link only accepts http(s) addresses.
 
 `scout pr-report facts <PR>` gathers the facts from GitHub (title, description, author, branches, labels,
 commits, ticket keys from the title, branch and description); the skill adds the bullets and badges and stores them in the
@@ -36,6 +36,6 @@ All changed files remain reviewable, including those without suggestions. Approv
 
 Refreshes preserve human state. Proposal approval is pinned to finding data, evidence hashes, reviewer versions, file fingerprint and base/head. Changed report contents require reapproval; a changed live diff makes the report stale and excludes all generated approvals until refreshed. Invalid/missing media cannot be exported as verified evidence. Existing file fingerprint rules invalidate file verdicts independently.
 
-Submit makes ready-to-copy comments its main Review summary section, with a link to the PR and a file/line-range link plus Copy comment for every approved proposal and added open human comment. There is no large Markdown preview or duplicate Approved comments section. Each copy flushes autosave, checks current report/review/tree revisions, writes a unique immutable snapshot under `review/pr-exports/`, then copies only the selected comment wording. Clipboard failure leaves the visible comment selectable. File decisions and pending counts, approved wording, open human comments, reproduction, limitations and evidence attachment filenames are included. Pending/rejected/stale proposals, reviewer notes and unadded drafts are excluded. Local media is explicitly an attachment to add manually; no image upload is implied.
+Send makes ready-to-copy comments its main Review summary section, with a link to the PR and a file/line-range link plus Copy comment for every approved proposal and added open human comment. There is no large Markdown preview or duplicate Approved comments section. Each copy flushes autosave, checks current report/review/tree revisions, writes a unique immutable snapshot under `review/pr-exports/`, then copies only the selected comment wording. Clipboard failure leaves the visible comment selectable. File decisions and pending counts, approved wording, open human comments, reproduction, limitations and evidence attachment filenames are included. Pending/rejected/stale proposals, reviewer notes and unadded drafts are excluded. Local media is explicitly an attachment to add manually; no image upload is implied.
 
 There are no GitHub writes in export, and the existing send endpoint refuses PR review sessions. Copying does not mark feedback sent to an agent or alter verdicts. Previously exported snapshots remain on disk. Existing GitHub inbound threads and Development/Test run send flows keep their behavior.

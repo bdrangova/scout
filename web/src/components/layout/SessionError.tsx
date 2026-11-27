@@ -1,12 +1,13 @@
 import { Archive, ArchiveRestore, ArrowLeft, FolderX, RotateCw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Notice } from '@/components/ui/notice'
 import { Panel, PanelBody, PanelFooter, PanelHeader } from '@/components/ui/panel'
 import { ApiRequestError } from '@/lib/api'
-import { archiveErrorMessage, archiveSession, unarchiveSession } from '@/lib/archive'
+import { archiveErrorMessage, unarchiveSession } from '@/lib/archive'
+import { useArchiveSession } from './useArchiveSession'
 import { useArchivedSessions } from '@/lib/hooks'
 import { describeApiError } from '@/lib/runs'
 
@@ -35,9 +36,9 @@ function ErrorPanel({ title, id, children, actions }: { title: string; id: strin
           {children}
         </PanelBody>
         <PanelFooter className="flex justify-end gap-2.5">
-          <Button variant="ghost" render={<Link to="/d" />}>
+          <Button variant="ghost" render={<Link to="/" />}>
             <ArrowLeft aria-hidden />
-            Back to sessions
+            Back to Work
           </Button>
           {actions}
         </PanelFooter>
@@ -48,7 +49,7 @@ function ErrorPanel({ title, id, children, actions }: { title: string; id: strin
 
 function ErrorNotice({ children }: { children: ReactNode }) {
   return (
-    <Notice tone="err" className="max-w-full items-start [&>span]:mt-0.5">
+    <Notice tone="err" className="max-w-full items-start leading-[22px]">
       <span className="min-w-0 break-words">{children}</span>
     </Notice>
   )
@@ -63,7 +64,7 @@ function ArchivedSessionPanel({ id, onRestored }: { id: string; onRestored: () =
       await unarchiveSession(id)
       onRestored()
     } catch (reason: unknown) {
-      toast.error(archiveErrorMessage(reason))
+      toast.error("Couldn't restore the session", { description: archiveErrorMessage(reason) })
       setBusy(false)
     }
   }
@@ -74,11 +75,11 @@ function ArchivedSessionPanel({ id, onRestored }: { id: string; onRestored: () =
       actions={
         <Button variant="primary" onClick={() => void unarchive()} disabled={busy} aria-busy={busy}>
           <ArchiveRestore aria-hidden />
-          Unarchive
+          Restore
         </Button>
       }
     >
-      <p className="m-0 text-[13px] font-medium text-ink-muted">Unarchive to review.</p>
+      <p className="m-0 text-[13px] font-medium text-ink-muted">Restore it to review.</p>
     </ErrorPanel>
   )
 }
@@ -91,22 +92,12 @@ function NotFoundPanel({ id, error, onRetry }: { id: string; error: Error; onRet
 
 /** A removed worktree or a moved checkout: the review state is still in the session folder, so archiving keeps it. */
 function ArchiveMissingRepoButton({ id }: { id: string }) {
-  const navigate = useNavigate()
-  const [busy, setBusy] = useState(false)
-  async function archive() {
-    setBusy(true)
-    try {
-      await archiveSession(id)
-      void navigate('/d')
-    } catch (reason: unknown) {
-      toast.error(archiveErrorMessage(reason))
-      setBusy(false)
-    }
-  }
+  // The same archive as the bar's menu: a toast with Undo, and back to Work.
+  const { archiving, archive } = useArchiveSession(id)
   return (
-    <Button variant="ghost" onClick={() => void archive()} disabled={busy} aria-busy={busy}>
+    <Button variant="ghost" onClick={() => void archive()} disabled={archiving} aria-busy={archiving}>
       <Archive aria-hidden />
-      Archive
+      Archive session
     </Button>
   )
 }
@@ -140,7 +131,7 @@ function FailurePanel({ id, error, onRetry, title }: { id: string; error: Error;
 /**
  * The detail could not be built. The server answers with `ApiError = { error, reason? }`: a
  * missing repository (422 `repo-missing: <path>`: the session's `repo.path` is gone), a broken
- * manifest (422) or a git failure. A 404 may be an archived session (offers Unarchive). Shown as
+ * manifest (422) or a git failure. A 404 may be an archived session (offers Restore). Shown as
  * a panel with the server's wording, not a crash.
  */
 export function SessionError({ id, error, onRetry }: { id: string; error: Error; onRetry: () => void }) {

@@ -44,8 +44,8 @@ describe('commentSections for a test run', () => {
   })
 
   it('names bugs and logs from the index and links to their pages', () => {
-    expect(sections.find((section) => section.key === 'bugs')?.groups.map((group) => [group.label, group.to])).toEqual([['Empty result shows an error', '../gaps']])
-    expect(sections.find((section) => section.key === 'logs')?.groups.map((group) => [group.label, group.to])).toEqual([['Run log', '../logs']])
+    expect(sections.find((section) => section.key === 'bugs')?.groups.map((group) => [group.label, group.to])).toEqual([['Empty result shows an error', '../gaps?item=bug%3Ax']])
+    expect(sections.find((section) => section.key === 'logs')?.groups.map((group) => [group.label, group.to])).toEqual([['Run log', '../logs?item=run%3Alogs%2Frun.log']])
   })
 })
 

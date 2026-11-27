@@ -16,6 +16,9 @@ const server = app.listen(config.port, '127.0.0.1', () => {
 appServices(app)
   .store.listSessions()
   .catch((err: unknown) => console.error('warming the session list failed', err))
+  // Then the worktree list (git in every checkout), so the Work home opens from a ready answer.
+  .then(() => fetch(`http://127.0.0.1:${config.port}/api/worktrees`))
+  .catch(() => undefined)
 
 let shuttingDown = false
 function shutdown(signal: NodeJS.Signals): void {

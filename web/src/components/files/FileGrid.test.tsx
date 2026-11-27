@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { SessionContext } from '@/lib/session-context'
+import { JournalContext } from '@/state/journal-context'
 import { ReviewProvider } from '@/state/ReviewProvider'
+import { makeEntry, makeJournal } from '@/test/journal'
 import { commentFixture, reviewFixture, reviewResponseFixture, SESSION_ID, sessionDetailFixture } from '@/test/fixtures'
 import { mockReviewApi } from '@/test/mock-api'
 import type { TreeFile } from '@scout/shared'
@@ -40,7 +42,7 @@ function LocationProbe() {
   return <output data-testid="search">{location.search}</output>
 }
 
-function renderGrid(extra: Parameters<typeof commentFixture>[] = [], initialSearch = '') {
+function renderGrid(extra: Parameters<typeof commentFixture>[] = [], initialSearch = '', journal = makeJournal([])) {
   const onOpen = vi.fn<(path: string) => void>()
   const onApprove = vi.fn()
   const review = reviewFixture({
@@ -58,10 +60,12 @@ function renderGrid(extra: Parameters<typeof commentFixture>[] = [], initialSear
   render(
     <MemoryRouter initialEntries={[`/s/${SESSION_ID}/files${initialSearch}`]}>
       <SessionContext.Provider value={{ sessionId: SESSION_ID, detail: sessionDetailFixture, reload: () => {} }}>
-        <ReviewProvider>
-          <FilteredGrid files={files} currentPath={P1} onOpen={onOpen} onApprove={onApprove} />
-          <LocationProbe />
-        </ReviewProvider>
+        <JournalContext.Provider value={{ journal, loading: false, error: null, reload: () => {} }}>
+          <ReviewProvider>
+            <FilteredGrid files={files} currentPath={P1} onOpen={onOpen} onApprove={onApprove} />
+            <LocationProbe />
+          </ReviewProvider>
+        </JournalContext.Provider>
       </SessionContext.Provider>
     </MemoryRouter>,
   )
@@ -80,6 +84,14 @@ function grid(): HTMLElement {
 }
 
 describe('FileGrid', () => {
+  it('marks a tile with the number of live agent notes on its file, and nothing for a file without', async () => {
+    renderGrid([], '', makeJournal([makeEntry('n1', { file: P1 }), makeEntry('n2', { file: P1 }), makeEntry('n3', { file: P1, supersededBy: 'n2' })]))
+    const grid = await screen.findByRole('list', { name: 'All files' })
+    const tiles = within(grid).getAllByRole('listitem')
+    expect(within(tiles[1]!).getByRole('img', { name: '2 agent notes' })).toBeInTheDocument()
+    expect(within(tiles[0]!).queryByRole('img', { name: /agent note/ })).not.toBeInTheDocument()
+  })
+
   afterAll(() => {
     vi.unstubAllGlobals()
   })

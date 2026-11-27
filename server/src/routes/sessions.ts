@@ -3,6 +3,7 @@ import { ArchiveRequestSchema } from '@scout/shared'
 import type { ApiError, ManifestKind } from '@scout/shared'
 import { badRequest, formatZodError } from '../errors.ts'
 import type { Store } from '../store/index.ts'
+import { linkedTestRuns, linkedWorkspace } from '../worktrees/linked-runs.ts'
 import { queryString } from './params.ts'
 
 /** The validated `?kind=` (`undefined` when absent), or null after answering 400. */
@@ -43,6 +44,16 @@ export function sessionsRouter(store: Store): Router {
 
   router.get('/sessions/:id', async (req, res) => {
     res.json(await store.getSession(req.params.id))
+  })
+
+  // The test runs of the same piece of work (same folder, or same repository and branch), newest first.
+  router.get('/sessions/:id/test-runs', async (req, res) => {
+    res.json(await linkedTestRuns(store, req.params.id))
+  })
+
+  // The development session a test run belongs to (null when there is none).
+  router.get('/sessions/:id/workspace', async (req, res) => {
+    res.json(await linkedWorkspace(store, req.params.id))
   })
 
   router.post('/sessions/:id/archive', async (req, res) => {

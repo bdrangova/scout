@@ -1,10 +1,12 @@
 import { Button as ButtonPrimitive } from '@base-ui/react/button'
 import { cva, type VariantProps } from 'class-variance-authority'
+import { Hint, type HintProps } from '@/components/ui/hint'
 import { cn } from '@/lib/utils'
 
 /**
  * Actions are raised: fill + 1.5px line + a hard 2px shadow that the button presses into.
- * `ghost` and `link` are the flat exceptions. Icon-only buttons (`size="icon"`) need `aria-label` and `title`.
+ * `ghost` and `link` are the flat exceptions. Icon-only buttons (`size="icon"`) need an `aria-label`; the shared tooltip shows the same words
+ * (or `title` when the tooltip says more), with `shortcut` as a key cap. `tip={false}` is for a button already wrapped in its own `Hint`.
  */
 const buttonVariants = cva(
   [
@@ -44,10 +46,17 @@ const buttonVariants = cva(
   },
 )
 
-type ButtonProps = ButtonPrimitive.Props & VariantProps<typeof buttonVariants>
+type ButtonProps = ButtonPrimitive.Props &
+  VariantProps<typeof buttonVariants> & {
+    /** The key that does the same thing, shown in the tooltip. */
+    shortcut?: string
+    /** `false`: no tooltip here (the button sits inside its own `Hint` or tooltip trigger). */
+    tip?: boolean
+    tipSide?: HintProps['side']
+  }
 
-function Button({ className, variant = 'default', size = 'default', ...props }: ButtonProps) {
-  return (
+function Button({ className, variant = 'default', size = 'default', title, shortcut, tip = true, tipSide, ...props }: ButtonProps) {
+  const button = (
     <ButtonPrimitive
       data-slot="button"
       data-variant={variant}
@@ -55,6 +64,15 @@ function Button({ className, variant = 'default', size = 'default', ...props }: 
       className={cn(buttonVariants({ variant, size }), className)}
       {...props}
     />
+  )
+  // Icon-only buttons say their `aria-label` in the tooltip; any button's `title` becomes the tooltip too, never the native one.
+  const iconOnly = size === 'icon' || size === 'icon-sm'
+  const label = title ?? (iconOnly ? props['aria-label'] : undefined)
+  if (!tip || !label) return button
+  return (
+    <Hint label={label} shortcut={shortcut} side={tipSide}>
+      {button}
+    </Hint>
   )
 }
 

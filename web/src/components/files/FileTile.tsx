@@ -22,6 +22,8 @@ export interface FileTileProps {
   updated: boolean
   /** GitHub threads on the file (absent when none). */
   prComments?: PrFileCounts
+  /** Live agent notes on the file (absent when none). */
+  notes?: number
   /** False for a scope file with no net change: no verdict controls. */
   reviewable?: boolean
   onOpen: () => void
@@ -42,7 +44,7 @@ const VERDICT_STAMP: Record<Exclude<Verdict, 'none'>, string> = {
  * A compact card for the grid: a band in the file type's colour, the path, the status with its dot,
  * the size of the change and the review state; no diff. `A` approves a focused tile.
  */
-export function FileTile({ file, current, verdict, viewed, openComments, updated, prComments, reviewable = true, onOpen, onApprove, onClearVerdict }: FileTileProps) {
+export function FileTile({ file, current, verdict, viewed, openComments, updated, prComments, notes, reviewable = true, onOpen, onApprove, onClearVerdict }: FileTileProps) {
   const { report } = useCurrentPrReport()
   const proposals = report?.findings.filter((f) => f.path === file.path).length ?? 0
   const { dir, name } = splitPath(file.path)
@@ -107,13 +109,13 @@ export function FileTile({ file, current, verdict, viewed, openComments, updated
           <ChangeBar additions={file.additions} deletions={file.deletions} />
         </span>
         {proposals > 0 && <span className="text-xs font-semibold text-ink-muted">{proposals} proposed comments</span>}
-        <FileTileFooter file={file} verdict={verdict} viewed={viewed} openComments={openComments} updated={updated} prComments={prComments} reviewable={reviewable} />
+        <FileTileFooter file={file} verdict={verdict} viewed={viewed} openComments={openComments} updated={updated} prComments={prComments} notes={notes} reviewable={reviewable} />
       </button>
       {reviewable && verdict === 'none' && (
         <Button
           size="icon-sm"
           aria-label={`Approve ${file.path}`}
-          title="Approve (A)"
+          title="Approve" shortcut="A"
           onClick={onApprove}
           className={cn(
             'absolute top-2.5 right-2 z-20 size-[26px] rounded-full border-ok-bd/60 bg-surface text-green shadow-none',

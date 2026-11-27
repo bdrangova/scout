@@ -4,6 +4,7 @@ import { Eyebrow } from '@/components/common/Eyebrow'
 import { Markdown } from '@/components/common/Markdown'
 import { Tag } from '@/components/ui/tag'
 import { KIND_LABEL, KIND_TONE, type JournalReply } from '@/lib/journal-view'
+import { Hint } from '@/components/ui/hint'
 
 export function KindChip({ kind }: { kind: JournalKind }) {
   return (
@@ -43,9 +44,11 @@ export function ReplyChip({ reply, onCancel }: { reply: JournalReply; onCancel?:
         Replying to Scout · <span className="text-ink">{reply.title}</span>
       </span>
       {onCancel && (
-        <button type="button" aria-label="Stop replying to this note" title="Stop replying" onClick={onCancel} className="ml-auto inline-flex size-4 shrink-0 items-center justify-center rounded-sm hover:bg-hover">
-          <X aria-hidden className="size-3" />
-        </button>
+        <Hint label="Stop replying to this note">
+          <button type="button" aria-label="Stop replying to this note" onClick={onCancel} className="ml-auto inline-flex size-4 shrink-0 items-center justify-center rounded-sm hover:bg-hover">
+            <X aria-hidden className="size-3" />
+          </button>
+        </Hint>
       )}
     </p>
   )

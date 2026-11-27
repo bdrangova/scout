@@ -136,7 +136,7 @@ describe('session commands on test runs', () => {
     )
   })
 
-  it('pending matches run.repo and points at /scout-apply-test-review', async () => {
+  it('pending matches run.repo and points at /scout-apply-review', async () => {
     const { id, dir } = await session()
     const sent = { at: T1, decision: 'request-changes' as const }
     const comment = makeComment({ id: 'c1', target: { kind: 'scenario', ref: 's2-fail' }, sentAt: T1 })
@@ -144,7 +144,7 @@ describe('session commands on test runs', () => {
     const pending = await pendingForRepo({ home, repo })
     expect(pending.count).toBe(1)
     expect(pending.sessions[0]).toMatchObject({ id, kind: 'test-run', url: `http://scout.localhost:4546/t/${id}` })
-    expect(pending.message).toContain(`/scout-apply-test-review ${id}`)
+    expect(pending.message).toContain(`/scout-apply-review ${id}`)
     expect((await pendingForRepo({ home, repo: path.join(home, 'other') })).count).toBe(0)
   })
 
@@ -229,30 +229,29 @@ describe('run-index validate', () => {
   })
 })
 
-describe('install of the test-review skills', () => {
-  it('copies the four skills and the hook skips them', async () => {
+describe('install of the test-run skills', () => {
+  it('copies the feature-test skill with its stage references, and the hook skips its commands', async () => {
     const result = await installIntoRepo({ home, repo, claudeBin: null, pathDir: null, cliBundle: '/x/dist/index.js', nodeBin: '/x/node' })
-    for (const name of ['scout-test-plan', 'scout-data-setup', 'scout-test-run', 'scout-apply-test-review']) {
-      const rel = `.claude/skills/${name}/SKILL.md`
-      expect(result.changes.find((change) => change.path === rel)?.action).toBe('created')
-      const text = await readFile(path.join(repo, rel), 'utf8')
-      expect(text).toContain(`name: ${name}`)
-      expect(text).toContain('allowed-tools:')
+    const skill = '.claude/skills/scout-feature-test'
+    for (const rel of ['SKILL.md', ...['test-plan', 'data-setup', 'test-run', 'run-index', 'run-scenario', 'prepare-test-data'].map((name) => `references/${name}.md`)]) {
+      expect(result.changes.find((change) => change.path === `${skill}/${rel}`)?.action, rel).toBe('created')
     }
-    for (const name of ['scout-test-plan', 'scout-data-setup', 'scout-test-run']) {
-      const text = await readFile(path.join(repo, '.claude', 'skills', name, 'SKILL.md'), 'utf8')
-      expect(text).toContain('argument-hint: "<session id> [--auto]"')
-      expect(text).toContain('/test-run-index')
+    const main = await readFile(path.join(repo, skill, 'SKILL.md'), 'utf8')
+    expect(main).toContain('name: scout-feature-test')
+    expect(main).toContain('allowed-tools:')
+    expect(main).toContain('plan|data|run <session id> [--auto]')
+    for (const name of ['test-plan', 'data-setup', 'test-run']) {
+      const text = await readFile(path.join(repo, skill, 'references', `${name}.md`), 'utf8')
+      expect(text).toContain('references/run-index.md')
       expect(text).toContain('scout run-index merge "<run>"')
       expect(text).toContain('scout run-index scan')
     }
-    const index = await readFile(path.join(repo, '.claude', 'skills', 'test-run-index', 'SKILL.md'), 'utf8')
+    const index = await readFile(path.join(repo, skill, 'references', 'run-index.md'), 'utf8')
     expect(index).toContain('scout init --kind test-run --repo')
     expect(index).toContain('scout run-index merge "<run>" --owner <owner>')
-    const apply = await readFile(path.join(repo, '.claude', 'skills', 'scout-apply-test-review', 'SKILL.md'), 'utf8')
-    expect(apply).toContain('!`scout feedback $0 --format markdown`')
-    expect(apply).toContain('!`scout status $0 --format brief`')
+    const apply = await readFile(path.join(repo, '.claude', 'skills', 'scout-apply-review', 'references', 'test-review.md'), 'utf8')
+    expect(apply).toContain('/scout-feature-test --session <sessionId> --only S<N>')
     const hook = await readFile(path.join(repo, '.claude', 'hooks', 'scout_pending_feedback.sh'), 'utf8')
-    for (const name of ['/scout-test-plan*', '/scout-data-setup*', '/scout-test-run*', '/scout-apply-test-review*']) expect(hook).toContain(name)
+    for (const name of ['/scout-apply-review*', '/scout-development-review*', '/scout-feature-test*']) expect(hook).toContain(name)
   })
 })

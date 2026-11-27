@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -48,7 +48,7 @@ describe('PendingPrPage', () => {
     expect(screen.getByRole('link', { name: /acme\/app#12/ })).toHaveAttribute('href', assignedPr().url)
     expect(screen.getByText('by octocat')).toBeInTheDocument()
     expect(screen.getByText('fix-trial-bar')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Active sessions/ })).toHaveAttribute('href', '/pr?tab=active')
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Inbox' })).toHaveAttribute('href', '/pr')
     expect(screen.queryByRole('button', { name: 'Review' })).not.toBeInTheDocument()
     expect(screen.getByText('Open Claude Code in a checkout of acme/app, then run:')).toBeInTheDocument()
     expect(screen.getByText(COMMAND)).toBeInTheDocument()
@@ -66,14 +66,14 @@ describe('PendingPrPage', () => {
     expect(screen.queryByRole('link', { name: 'Open in Claude Desktop' })).not.toBeInTheDocument()
   })
 
-  it('removes the placeholder and returns to the active list', async () => {
+  it('removes the placeholder and returns to the Inbox', async () => {
     const fetchMock = stubApi({ [DETAIL_ROUTE]: () => json(200, DETAIL), [`DELETE /api/pr-pending/${PENDING_ID}`]: () => new Response(null, { status: 204 }) })
     const user = userEvent.setup()
     renderPage()
     await user.click(await screen.findByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(calls(fetchMock)).toContain(`DELETE /api/pr-pending/${PENDING_ID}`))
     expect(await screen.findByText('PR list route')).toBeInTheDocument()
-    expect(screen.getByTestId('location')).toHaveTextContent('/pr?tab=active')
+    expect(screen.getByTestId('location')).toHaveTextContent('/pr')
   })
 
   it('redirects to the session when the placeholder was claimed (404 here, the session exists)', async () => {
@@ -87,7 +87,7 @@ describe('PendingPrPage', () => {
     stubApi({})
     renderPage()
     expect(await screen.findByText("This PR review isn't here any more")).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Back to active sessions' })).toHaveAttribute('href', '/pr?tab=active')
+    expect(screen.getByRole('link', { name: 'Back to Inbox' })).toHaveAttribute('href', '/pr')
   })
 
   it('moves to the session when session.added arrives with its id', async () => {

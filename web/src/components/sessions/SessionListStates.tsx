@@ -1,4 +1,3 @@
-import { ScoutMascot } from '@/components/brand/Scout'
 import { LoaderCircle, RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
@@ -17,27 +16,26 @@ export function ListNote({ children }: { children: ReactNode }) {
   )
 }
 
-/** No sessions at all: how to start one. */
-export function EmptyState({ kind = 'code-review' }: { kind?: SessionKind }) {
-  const command = kind === 'pr-review' ? '/scout-pr-review <PR-URL>' : kind === 'test-run' ? '/scout-test-run <run-folder>' : '/scout-development-review'
+/** Pulse-free placeholder rows the size of a list row, so a list that arrives late fills a space that was already there. */
+function SkeletonRows({ rows }: { rows: number }) {
   return (
-    <Panel className="items-center gap-2 border-dashed px-6 py-14 text-center">
-      <ScoutMascot />
-      <p className="m-0 text-base font-bold">{kind === 'test-run' ? 'No test runs' : 'No sessions'}</p>
-      <p className="m-0 text-[13px] text-ink-muted">
-        Run{' '}
-        <code className="rounded-sm border-fine border-line bg-code px-1.5 py-0.5 font-mono text-xs text-ink">{command}</code> in Claude Code.
-      </p>
-    </Panel>
+    <ul aria-hidden className="m-0 mt-1 flex list-none flex-col gap-3 p-0">
+      {Array.from({ length: rows }, (_, index) => (
+        <li key={index} className="h-[70px] rounded-2xl border-fine border-line bg-surface/60" />
+      ))}
+    </ul>
   )
 }
 
-export function LoadingState({ archived = false, kind = 'code-review', label }: { archived?: boolean; kind?: SessionKind; label?: string }) {
+export function LoadingState({ archived = false, kind = 'code-review', label, rows = 0 }: { archived?: boolean; kind?: SessionKind; label?: string; rows?: number }) {
   return (
-    <p className="m-0 flex items-center gap-2 text-[13px] font-medium text-ink-muted" aria-busy="true">
-      <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
-      {label ?? (archived ? 'Loading archived sessions…' : kind === 'test-run' ? 'Loading test runs…' : 'Loading sessions…')}
-    </p>
+    <div aria-busy="true">
+      <p className="m-0 flex items-center gap-2 text-[13px] font-medium text-ink-muted">
+        <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+        {label ?? (archived ? 'Loading archived sessions…' : kind === 'test-run' ? 'Loading test runs…' : 'Loading sessions…')}
+      </p>
+      {rows > 0 && <SkeletonRows rows={rows} />}
+    </div>
   )
 }
 

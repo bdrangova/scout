@@ -8,7 +8,7 @@ import { mainRepoOf, worktreeId } from './discover.ts'
 import type { FoundWorktree } from './discover.ts'
 import { runningApps, type RunningApps } from './running-apps.ts'
 
-export type WorktreeBase = Omit<WorktreeSummary, 'pr' | 'sessions'>
+export type WorktreeBase = Omit<WorktreeSummary, 'pr' | 'sessions' | 'sessionIds'>
 
 const TICKET_RE = /(?<![A-Za-z0-9])([A-Za-z][A-Za-z0-9]*-\d+)/
 
@@ -16,6 +16,11 @@ const TICKET_RE = /(?<![A-Za-z0-9])([A-Za-z][A-Za-z0-9]*-\d+)/
 export function ticketOf(branch: string | null): string | null {
   const match = branch === null ? null : TICKET_RE.exec(branch)
   return match?.[1] ? match[1].toUpperCase() : null
+}
+
+/** `origin/master` becomes `master`; null without a base. */
+export function defaultBranchOf(baseRef: string | null): string | null {
+  return baseRef === null ? null : baseRef.replace(/^origin\//, '')
 }
 
 async function aheadBehind(repo: string, baseRef: string): Promise<{ ahead: number; behind: number } | null> {
@@ -30,22 +35,29 @@ async function uncommittedCount(repo: string): Promise<number> {
   return out.split('\n').filter((line) => line !== '').length
 }
 
+export interface SummarizeOptions {
+  /** Diff the working tree against the base for the file and line counts (the slow part). Default true. */
+  stats?: boolean
+  /** Look up the app running out of the folder. Default true. */
+  app?: boolean
+}
+
 /** Everything about a worktree that git knows; session fields are added by the caller. */
-export async function summarizeWorktree(found: FoundWorktree, overlayRoot: string, apps: RunningApps = runningApps): Promise<WorktreeBase> {
+export async function summarizeWorktree(found: FoundWorktree, overlayRoot: string, apps: RunningApps = runningApps, options: SummarizeOptions = {}): Promise<WorktreeBase> {
   const wt = found.path
   const [branch, mainRepo, uncommitted, resolvedBase, appUrl] = await Promise.all([
     currentBranch(wt),
     mainRepoOf(wt),
     uncommittedCount(wt),
     defaultBase(wt),
-    apps.appUrl(wt),
+    options.app === false ? Promise.resolve(null) : apps.appUrl(wt),
   ])
   const baseRef = resolvedBase === 'HEAD' ? null : resolvedBase
   let counts: { ahead: number; behind: number } | null = null
   let stats = { files: 0, additions: 0, deletions: 0 }
   if (baseRef !== null) {
     counts = await aheadBehind(wt, baseRef)
-    try {
+    if (options.stats !== false) try {
       const { tree } = await computeWorkingTree({ repo: wt, baseRef, overlayDir: overlayDirFor(overlayRoot, wt) })
       stats = { files: tree.stats.files, additions: tree.stats.additions, deletions: tree.stats.deletions }
     } catch {

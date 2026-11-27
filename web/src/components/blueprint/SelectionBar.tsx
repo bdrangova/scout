@@ -14,7 +14,7 @@ export interface SelectionBarProps {
 
 const FLAT = 'shadow-none'
 
-/** The bar at the top centre of the canvas while select mode is on: what is picked and what to do with it. The top, because the canvas can run below the fold. */
+/** The bar at the bottom centre of the canvas while select mode is on, clear of the canvas toolbar at the top: what is picked and what to do with it. */
 export function SelectionBar({ count, approved, onViewAll, onApproveAll, onSelectAll, onDeselectAll, onDone }: SelectionBarProps) {
   const none = count === 0
   return (
@@ -22,7 +22,7 @@ export function SelectionBar({ count, approved, onViewAll, onApproveAll, onSelec
       role="toolbar"
       aria-label="Selected files"
       data-slot="selection-bar"
-      className="absolute inset-x-4 top-3 z-20 mx-auto flex w-fit flex-wrap items-center justify-center gap-x-2 gap-y-1.5 rounded-xl border-fine border-line bg-surface px-3 py-2 text-[13px]"
+      className="absolute inset-x-3 bottom-3 z-20 mx-auto flex w-fit flex-wrap items-center justify-center gap-x-2 gap-y-1.5 rounded-xl border-fine border-line bg-surface px-3 py-2 text-[13px]"
     >
       {approved ? (
         <span role="status" className="flex items-center gap-2 font-bold tabular-nums">

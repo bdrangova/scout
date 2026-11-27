@@ -11,11 +11,13 @@ import { SpecCardShell } from './SpecCardShell'
 export interface MarkdownSpecCardProps {
   item: SpecItem
   sessionId: string
+  /** Opens the comment box from the page's Comment button instead of the folded row. */
+  commentFocusToken?: number
   className?: string
 }
 
 /** A plan or notes file copied into the session; `sourcePath` points at the original on disk. */
-export function MarkdownSpecCard({ item, sessionId, className }: MarkdownSpecCardProps) {
+export function MarkdownSpecCard({ item, sessionId, commentFocusToken, className }: MarkdownSpecCardProps) {
   const content = useContent(sessionId, 'spec', item.path)
   const [copied, setCopied] = useState(false)
   const { name } = splitPath(item.path)
@@ -38,6 +40,7 @@ export function MarkdownSpecCard({ item, sessionId, className }: MarkdownSpecCar
       icon={FileText}
       item={item}
       className={className}
+      commentFocusToken={commentFocusToken}
       title={<span className="font-mono">{name}</span>}
       subtitle={item.title && item.title !== name ? item.title : undefined}
       actions={

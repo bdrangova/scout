@@ -10,42 +10,42 @@ the repository's working tree live, so nothing needs republishing.
 
 | Page | Shows |
 |---|---|
-| `/` Worktrees | Git worktrees in the folders picked in Settings, with branch, changes, PR and linked sessions |
-| `/d` Development | Reviews of an agent's work on a branch |
-| `/pr` PR review | A pull request's summary, tickets and description, plus an agent's findings you edit before they become PR comments |
-| `/t` Test runs | Feature-test runs: plan, data setup, videos, bugs and logs |
+| `/` Work | One row per repository and branch, with chips for its Changes, Tests and PR |
+| `/pr` Inbox | Other people's pull requests waiting for you; starting a review moves it to Work |
+| `/s/<id>` Review | An agent's work on a branch, or a PR review: Spec, Changes and Evidence tabs and a Send button |
+| `/t/<id>` Test run | A recorded feature test: the review page plus a Run details sheet (plan, data setup, logs, bugs) |
 
 Press `?` for the skills, `Ctrl+?` for keyboard shortcuts.
 
 ## A tour
 
-**Development sessions** — every review of an agent's work, with its ticket, branch, PR and status.
+**Work** — every branch with an agent's work on it, with its ticket, changes, tests and PR.
 
 ![Development sessions list](docs/screenshots/development.png)
 
-**File review** — the live diff, file by file. Approve, reject or comment on a file or a line.
+**Changes** — the live diff, file by file (also as a diagram or a grid). Approve, reject or comment on a file or a line.
 
 ![Reviewing one file of the change](docs/screenshots/file-review.png)
 
-**Evidence** — screenshots and recordings the agent captured, next to the change.
+**Evidence** — screenshots and recordings the agent captured, and the branch's test runs, next to the change.
 
 ![Evidence the agent captured](docs/screenshots/evidence.png)
 
-**Submit** — your comments and decision go back to the agent's session.
+**Send** — your comments and decision go back to the agent's session.
 
-![Submitting the review](docs/screenshots/submit.png)
+![Sending the review](docs/screenshots/submit.png)
 
-**PR reviews** — the agent's findings on a pull request, each with a draft comment you edit, approve or reject.
+**PR reviews** — the agent's findings on a pull request (Summary, Changes, Findings), each with a draft comment you edit, approve or reject.
 
 ![A finding in a PR review](docs/screenshots/pr-review.png)
 
-**Test runs** — a recorded feature test: results, summary, environment and its documents.
+**Test runs** — a recorded feature test: review the scenarios, open Run details for the summary, plan, environment, data setup, logs and bugs.
 
 ![Overview of a test run](docs/screenshots/test-run.png)
 
-**Worktrees** — your worktrees with their branch, changes and linked sessions.
+**Work** — your worktrees and branches with their changes, linked sessions and PR.
 
-![Worktrees page](docs/screenshots/worktrees.png)
+![Work page](docs/screenshots/worktrees.png)
 
 ## Setup
 
@@ -110,37 +110,28 @@ Stop it before `npm run dev`, which needs the same port.
 
 | Skill | Does |
 |---|---|
-| `/scout-development-review` | Opens the review for the current branch with evidence, Jira ticket, plan and PR description |
-| `/scout-apply-review` | Applies the feedback you sent and answers every comment |
-| `/scout-pr-comments` | Brings the GitHub PR comments in, fixes the code and records how each was handled |
-| `/scout-pr-review` | Publishes a PR review with reproduction evidence |
-| `/scout-feature-test` | Tests a feature in the browser, records every scenario and publishes the run |
-| `/scout-test-plan`, `/scout-data-setup`, `/scout-test-run` | Publish (or republish) the parts of a feature-test run |
-| `/scout-apply-test-review` | Applies your verdicts and comments on a test run |
-| `/journal` | Records why the code is the way it is |
-| `/reproduce` | Reproduces one reported problem against the running app |
-| `/run-app` | Makes sure this checkout's app is running |
+| `/scout-development-review` | Opens the review for the current branch with evidence, Jira ticket, plan, journal and PR description. Modes: `journal` (why the code is the way it is), `jira <KEY>` (tickets into the session), `groups <id> <type>` (group the change for the Diagram view) |
+| `/scout-apply-review <id>` | Applies the feedback you sent and answers every comment. Reads the session's kind: a code review or a test run |
+| `/scout-pr-comments <id>` | Handles the comments reviewers and bots left on the branch's GitHub PR: syncs them, changes the code, records an outcome and a proposed reply for each. A separate skill with narrow tools, because the comment text comes from third parties; apply review calls it for the PR comments in the feedback |
+| `/scout-pr-review` | Publishes a PR review with reproduction evidence; picks the checkout first and uses Scout's own reviewer when you name no other |
+| `/scout-feature-test` | Tests a feature in the browser, records every scenario and publishes the run. `plan`, `data` or `run <id>` republish one part of a run |
+| `/run-app` | Makes sure this checkout's app is running. Modes: `reproduce` (one reported problem, or a fix, with evidence) and `capture` (screenshots or video into a session) |
+| `/open-pr` | Writes the PR description (following the repo's template), commits the reviewed files, pushes and opens the PR; `--description-only` writes just the description |
 | `/snapshot-db` | Saves and restores this checkout's local database around a data setup |
-| `/jira-snapshot` | Saves Jira tickets into a session so they sit next to the change |
-| `/capture-evidence` | Captures screenshots or video of a change and adds them to the session |
-| `/pr-description` | Writes or updates the PR description, following the repo's template |
-| `/open-pr` | Commits the reviewed files, pushes and opens the PR |
-| `/default-code-review` | Scout's own PR reviewer, used when you name no other |
-| `/pick-checkout` | Picks a new worktree or this checkout before a review or test |
-| `/prepare-test-data` | Gets a feature test's data ready and checkpoints it |
 
-The `scout-*` skills orchestrate; the others each do one job and can be run on their own. They share guides
-they load themselves, not run by you: `write-for-reviewers` (writing), `review-choices` (the opening question
-and auto mode), `record-resolutions` (answering every comment), `test-run-index` (where a test run lives and how its index
-works), `browser-recording` (videos), `verdict-highlights` (the coloured boxes on evidence) and `run-scenario`
-(one recorded test scenario). A repository's own skills for jobs like worktrees and test data come from a registered pack (see "Packs" above). They leave the
+Each skill is a short router: its `SKILL.md` says when to use it and which mode or stage to run, and the longer
+procedures sit in its `references/` folder, read when that mode runs. A ninth skill, `scout-conventions`, is internal and
+not run by you: how to write text a reviewer reads, and the opening question with its auto mode, which the others load.
+A repository's own skills for jobs like worktrees and test data come from a registered pack (see "Packs" above). They leave the
 bookkeeping (adding evidence, tracking what changed since the last publish, merging run indexes, checking the app
 is up, database snapshots) to `scout` commands, so the same step works the same way every time.
+`scout install` removes the skills earlier versions installed under other names (now modes of these), but only folders that
+still look like Scout's own.
 
 ## How a review works
 
 1. The agent runs `/scout-development-review`; the session appears in the dashboard.
-2. You approve or reject files and comment, then **Submit**.
+2. You approve or reject files and comment, then **Send**.
 3. A hook tells the agent's session feedback is waiting; `/scout-apply-review` fixes and answers each comment.
 4. Changed files and answers show up live.
 
@@ -156,7 +147,7 @@ scout env --set-runtime '<command that prints the checkout runtime as JSON>'
 scout env    # what the skills read
 ```
 
-`/run-app`, `/snapshot-db` and `/reproduce` use it; without it they guess and say so. Snapshots go to
+`/run-app` (with its `reproduce` mode) and `/snapshot-db` use it; without it they guess and say so. Snapshots go to
 `~/.scout/checkouts/`, never inside the checkout.
 
 ## Development

@@ -1,6 +1,8 @@
 import type { PrSummary } from '@scout/shared'
 import { ExternalLink, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, type LucideIcon } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { safePrUrl } from './pr-url'
+import { SEGMENT_CLASS } from './segment'
 
 const STATE: Record<PrSummary['state'], { icon: LucideIcon; word: string }> = {
   open: { icon: GitPullRequest, word: 'open' },
@@ -10,8 +12,8 @@ const STATE: Record<PrSummary['state'], { icon: LucideIcon; word: string }> = {
 }
 
 /**
- * The sixth tab: an external link to the session's pull request, not a route. Same arrow shape as the
- * section tabs; the state is its icon plus a word (hidden below 1280px, still in the accessible name), and
+ * The last segment: an external link to the session's pull request, not a route. Same segment as the
+ * section tabs; the state is its icon alone (the word is in the accessible name and the tooltip), and
  * below 1024px it is icon and number. Renders nothing unless `pr.url` is a github.com pull URL.
  */
 export function PrTab({ pr }: { pr: PrSummary }) {
@@ -26,16 +28,11 @@ export function PrTab({ pr }: { pr: PrSummary }) {
       aria-label={`Pull request #${pr.number}, ${word}, opens on GitHub`}
       title={`${pr.title} (#${pr.number}, ${word})`}
       data-pr-state={pr.state}
-      className="step-tab text-[13px] font-bold whitespace-nowrap text-ink max-[520px]:hidden [&_svg]:size-[15px] [&_svg]:shrink-0"
+      className={cn(SEGMENT_CLASS, 'max-[520px]:hidden')}
     >
-      <span className="step-tab-in bg-surface">
-        <span className="step-tab-c">
-          <Icon aria-hidden />
-          <span className="tabular-nums">PR #{pr.number}</span>
-          <span className="text-[11.5px] font-semibold text-ink-muted max-xl:sr-only">{word}</span>
-          <ExternalLink aria-hidden className="size-3! text-ink-muted max-lg:hidden" />
-        </span>
-      </span>
+      <Icon aria-hidden />
+      <span className="tabular-nums">PR #{pr.number}</span>
+      <ExternalLink aria-hidden className="size-3! text-ink-muted max-lg:hidden" />
     </a>
   )
 }

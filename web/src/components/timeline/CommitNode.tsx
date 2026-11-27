@@ -1,19 +1,19 @@
 import type { Commit, Remote } from '@scout/shared'
-import { CloudCheck, CloudUpload, GitMerge } from 'lucide-react'
+import { GitMerge } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatFileCount, formatRelativeTime, formatStats } from '@/lib/format'
 import { shortSha } from '@/lib/scope'
 import { cn } from '@/lib/utils'
-import { formatAbsoluteDate, truncateSubject } from './commit-format'
+import { formatAbsoluteDate } from './commit-format'
 
-/** The width of one column; every node has it, so the line segments meet at the centres. */
-const NODE_WIDTH_CLASS = 'w-[7.5rem]'
+/** The width of one node; every node has it, so the line segments meet at the centres. */
+const NODE_WIDTH_CLASS = 'w-7'
 
 /** A segment of the line: solid between pushed commits, dashed amber into a commit that is not on the remote. */
 export type LineStyle = 'solid' | 'dashed'
 
-/** Shared chrome of a timeline node: the line segments behind it, the node itself and the two text lines. */
+/** Shared chrome of a timeline node: the line segments behind it and the node itself; every detail is in the tooltip. */
 export interface NodeShellProps {
   selected: boolean
   /** The half segment from the previous node's centre to this one; null for the first node. */
@@ -22,13 +22,11 @@ export interface NodeShellProps {
   outgoing: LineStyle | null
   label: string
   node: ReactNode
-  /** The mono line under the node. */
-  primary: ReactNode
-  /** The muted line under it. */
-  secondary: ReactNode
   tooltip: ReactNode
   'data-scope': string
   onSelect: () => void
+  /** The whole strip is off (the diagram always shows the full change). */
+  disabled?: boolean
 }
 
 function Segment({ style, side }: { style: LineStyle | null; side: 'left' | 'right' }) {
@@ -37,18 +35,14 @@ function Segment({ style, side }: { style: LineStyle | null; side: 'left' | 'rig
     <span
       aria-hidden
       data-segment={style}
-      className={cn(
-        'absolute top-[11px] border-t-fine group-data-compact/tl:max-lg:hidden',
-        side === 'left' ? 'right-1/2 left-0' : 'right-0 left-1/2',
-        style === 'dashed' ? 'border-dashed border-st-m' : 'border-line',
-      )}
+      className={cn('absolute top-1/2 border-t-fine', side === 'left' ? 'right-1/2 left-0' : 'right-0 left-1/2', style === 'dashed' ? 'border-dashed border-st-m' : 'border-line')}
     />
   )
 }
 
-export function NodeShell({ selected, incoming, outgoing, label, node, primary, secondary, tooltip, onSelect, ...rest }: NodeShellProps) {
+export function NodeShell({ selected, incoming, outgoing, label, node, tooltip, onSelect, disabled = false, ...rest }: NodeShellProps) {
   return (
-    <li className={cn('relative flex shrink-0 flex-col items-center group-data-compact/tl:max-lg:w-auto', NODE_WIDTH_CLASS)}>
+    <li className={cn('relative flex h-8 shrink-0 items-center justify-center', NODE_WIDTH_CLASS)}>
       <Segment style={incoming} side="left" />
       <Segment style={outgoing} side="right" />
       <Tooltip>
@@ -58,20 +52,16 @@ export function NodeShell({ selected, incoming, outgoing, label, node, primary, 
               type="button"
               aria-pressed={selected}
               aria-label={label}
-              title={label}
               data-scope={rest['data-scope']}
+              disabled={disabled}
               onClick={onSelect}
-              className="group/node relative z-10 flex min-h-8 w-full flex-col items-center gap-1 rounded-md pb-1 text-ink group-data-compact/tl:max-lg:flex-row group-data-compact/tl:max-lg:gap-2 group-data-compact/tl:max-lg:px-2 group-data-compact/tl:max-lg:pb-0"
+              className="relative z-10 flex size-7 cursor-pointer items-center justify-center rounded-md text-ink hover:bg-hover disabled:pointer-events-none"
             />
           }
         >
-          <span className="flex h-[22px] items-center">{node}</span>
-          <span className="flex max-w-full items-center gap-1 font-mono text-[11.5px] leading-none group-hover/node:underline group-hover/node:underline-offset-[3px]">
-            {primary}
-          </span>
-          <span className="max-w-full truncate px-1 text-[11px] leading-[1.1] text-ink-muted tabular-nums group-data-compact/tl:max-lg:max-w-[11rem]">{secondary}</span>
+          {node}
         </TooltipTrigger>
-        <TooltipContent side="bottom" className="flex-col items-start gap-0.5 text-left">
+        <TooltipContent side="top" className="flex-col items-start gap-0.5 text-left">
           {tooltip}
         </TooltipContent>
       </Tooltip>
@@ -112,13 +102,6 @@ export function Ring({ selected, merge = false, children }: { selected: boolean;
   )
 }
 
-export function PushedIcon({ pushed, remoteRef }: { pushed: boolean; remoteRef: string | null }) {
-  if (pushed) {
-    return <CloudCheck role="img" aria-label={`Pushed to ${remoteRef ?? 'the remote'}`} strokeWidth={2.75} className="size-[13px] shrink-0 text-green" />
-  }
-  return <CloudUpload role="img" aria-label="Not pushed yet" className="size-[13px] shrink-0 text-st-m" />
-}
-
 interface CommitNodeProps {
   commit: Commit
   remote: Remote
@@ -126,9 +109,10 @@ interface CommitNodeProps {
   incoming: LineStyle | null
   outgoing: LineStyle | null
   onSelect: () => void
+  disabled: boolean
 }
 
-export function CommitNode({ commit, remote, selected, incoming, outgoing, onSelect }: CommitNodeProps) {
+export function CommitNode({ commit, remote, selected, incoming, outgoing, onSelect, disabled }: CommitNodeProps) {
   const sha = shortSha(commit.sha)
   return (
     <NodeShell
@@ -138,6 +122,7 @@ export function CommitNode({ commit, remote, selected, incoming, outgoing, onSel
       label={`${commit.merge ? 'Merge commit' : 'Commit'} ${sha}: ${commit.subject}`}
       data-scope={commit.sha}
       onSelect={onSelect}
+      disabled={disabled}
       node={
         commit.merge ? (
           <Ring selected={selected} merge>
@@ -147,13 +132,6 @@ export function CommitNode({ commit, remote, selected, incoming, outgoing, onSel
           <Dot selected={selected} />
         )
       }
-      primary={
-        <>
-          <span className={cn(selected && 'font-bold')}>{sha}</span>
-          <PushedIcon pushed={commit.pushed} remoteRef={remote.ref} />
-        </>
-      }
-      secondary={truncateSubject(commit.subject)}
       tooltip={<CommitTooltip commit={commit} remote={remote} />}
     />
   )
@@ -163,6 +141,7 @@ function CommitTooltip({ commit, remote }: { commit: Commit; remote: Remote }) {
   return (
     <>
       <span className="font-bold">{commit.subject}</span>
+      <span className="font-mono opacity-80">{shortSha(commit.sha)}</span>
       <span className="opacity-80">
         {commit.author} · {formatRelativeTime(commit.authoredAt)} · {formatAbsoluteDate(commit.authoredAt)}
       </span>

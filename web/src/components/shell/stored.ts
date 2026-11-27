@@ -1,0 +1,16 @@
+/** `localStorage` reads and writes that never throw (storage can be blocked): the choice then lasts for this page only. */
+export function readStored(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+export function writeStored(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value)
+  } catch {
+    // Storage unavailable.
+  }
+}

@@ -1,6 +1,7 @@
 import { MessageSquare, type LucideIcon } from 'lucide-react'
 import { useContext, type ReactNode } from 'react'
 import { SidebarContext } from '@/components/layout/sidebar-context'
+import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 
 /** Wraps a row's action so that in the narrow-screen drawer the rail closes and the page shows what was picked. */
@@ -62,34 +63,6 @@ export function RailItem({ icon: Icon, title, subtitle, mono = false, twoLines =
   )
 }
 
-export interface RailHeadingItemProps {
-  text: string
-  /** The heading nearest the top of the card in view: bold ink. */
-  current?: boolean
-  onSelect: () => void
-}
-
-/** A heading nested under its source, joined to it by the elbow line. */
-export function RailHeadingItem({ text, current = false, onSelect }: RailHeadingItemProps) {
-  const select = useClosingDrawer(onSelect)
-  return (
-    <button
-      type="button"
-      data-slot="rail-heading-item"
-      aria-current={current ? 'true' : undefined}
-      title={text}
-      onClick={select}
-      className={cn(
-        'relative min-h-7 w-full min-w-0 shrink-0 truncate rounded-[10px] py-[3px] pr-2 pl-[43px] text-left text-[12.5px]',
-        "before:absolute before:-top-1.5 before:bottom-1/2 before:left-5 before:w-3 before:rounded-bl-[7px] before:border-b-fine before:border-l-fine before:border-line before:content-['']",
-        current ? 'font-bold text-ink' : 'font-medium text-ink-muted hover:text-ink',
-      )}
-    >
-      {text}
-    </button>
-  )
-}
-
 export interface RailBlockProps {
   title: string
   count: number
@@ -105,10 +78,10 @@ export interface RailBlockProps {
 /** The page block of the rail: a header (title, count, hint, an optional control) over a scrolling list. */
 export function RailBlock({ title, count, hint, shown, action, children }: RailBlockProps) {
   return (
-    <section aria-label={title} className="flex min-h-0 flex-1 flex-col px-2.5 pt-3">
-      <div className="flex shrink-0 items-center gap-2 px-1.5 pb-2.5">
+    <section aria-label={title} className="flex min-h-0 flex-1 flex-col px-2.5 pt-3.5">
+      <div className="mb-2.5 flex h-7 shrink-0 items-center gap-2 pl-1">
         <h2 className="m-0 text-[15px] font-bold">{title}</h2>
-        <span className="inline-flex min-w-5 items-center justify-center rounded-full border-fine border-line px-1.5 text-[11px] font-bold tabular-nums">{shown === undefined ? count : `${shown} of ${count}`}</span>
+        <Badge>{shown === undefined ? count : `${shown} of ${count}`}</Badge>
         {hint && <span className="ml-auto text-[11px] font-bold tracking-[.08em] text-ink-muted uppercase">{hint}</span>}
         {action && <span className={hint ? 'ml-1' : 'ml-auto'}>{action}</span>}
       </div>

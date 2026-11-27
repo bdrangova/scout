@@ -9,7 +9,6 @@ import {
   ImageIcon,
   MessageSquareIcon,
   MessageSquareTextIcon,
-  PaperclipIcon,
   ScrollTextIcon,
   type LucideIcon,
 } from 'lucide-react'
@@ -38,7 +37,6 @@ const SECTION_ICON: Record<SectionKey, LucideIcon> = {
   files: FileCode2Icon,
   evidence: ImageIcon,
   spec: ScrollTextIcon,
-  extras: PaperclipIcon,
   scenarios: ClapperboardIcon,
   bugs: BugIcon,
   logs: ScrollTextIcon,
@@ -46,7 +44,7 @@ const SECTION_ICON: Record<SectionKey, LucideIcon> = {
 
 /**
  * The comments grouped under Files (with the verdict chip per file and a one-line verdict
- * summary), Evidence (caption, `at 0:42` chips), Spec and Extras (title). Resolved comments stay
+ * summary), Evidence (caption, `at 0:42` chips), Spec (title; the spec sources and the extras alike). Resolved comments stay
  * hidden until "Show n resolved"; each shows the agent's note and can be reopened. The session's GitHub PR
  * threads sit in the same groups (by file; the ones naming no file under Overall); open ones show, the rest
  * (addressed, declined, outdated) are counted as resolved and collapse, except an answered thread with a proposed or unposted reply, which stays visible

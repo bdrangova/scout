@@ -43,6 +43,7 @@ function setup(report: PrReviewReport, path = `/s/${SESSION_ID}/summary`) {
               <RailSlotOutlet />
               <Routes>
                 <Route path="/s/:id/summary" element={<PrSummaryPage />} />
+                <Route path="/s/:id/files" element={<p data-testid="files-page">Changes</p>} />
               </Routes>
             </RailSlotProvider>
           </PrReviewProvider>
@@ -80,10 +81,10 @@ describe('PR review Summary page', () => {
     expect(within(grid).getByRole('button', { name: 'Open Changed files' })).toBeInTheDocument()
   })
 
-  it('says how to get a summary when the report has none', () => {
+  it('goes to Changes instead of showing an empty page when the report has no summary', () => {
     setup(base)
-    expect(screen.getByRole('article', { name: 'PR summary' })).toHaveTextContent('This review has no summary yet.')
-    expect(screen.queryByRole('article', { name: 'PR description' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('article', { name: 'PR summary' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('files-page')).toBeInTheDocument()
   })
 
   it('rejects tags outside the shared list and duplicate tags', () => {

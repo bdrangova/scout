@@ -14,57 +14,27 @@ const comment = (id: string, kind: 'spec' | 'extra' | 'evidence' | 'file' | 'ove
   commentFixture(id, { kind, ref }, 'note', patch)
 
 describe('landingSection', () => {
-  describe('not reviewed at all', () => {
-    it('opens the first section with content, in order', () => {
-      expect(landingSection(detail, reviewFixture())).toBe('spec')
-      expect(landingSection(without({ spec: [] }), reviewFixture())).toBe('extras')
-      expect(landingSection(without({ spec: [], extras: [] }), reviewFixture())).toBe('evidence')
-    })
-
-    it('falls back to files when spec, extras and evidence are all empty', () => {
+  describe('not submitted yet', () => {
+    it('opens files even when spec, extras and evidence have content', () => {
+      expect(landingSection(detail, reviewFixture())).toBe('files')
       expect(landingSection(without({ spec: [], extras: [], evidence: [] }), reviewFixture())).toBe('files')
     })
 
     it('handles a session without files', () => {
-      const empty = { ...detail.tree, files: [] }
-      expect(landingSection(without({ tree: empty }), reviewFixture())).toBe('spec')
-      expect(landingSection(without({ tree: empty, spec: [], extras: [], evidence: [] }), reviewFixture())).toBe('files')
+      expect(landingSection(without({ tree: { ...detail.tree, files: [] } }), reviewFixture())).toBe('files')
     })
-  })
 
-  describe('started', () => {
-    it('opens files for a partial file review', () => {
+    it('opens files for a partial review, a comment on a file or on spec/extras/evidence, or a decision alone', () => {
       expect(landingSection(detail, reviewFixture({ files: judged('approved', 2) }))).toBe('files')
-    })
-
-    it('opens files for a file comment', () => {
       expect(landingSection(detail, reviewFixture({ comments: [comment('c1', 'file', files[0]?.path ?? '')], nextCommentId: 2 }))).toBe('files')
-    })
-
-    it('opens the first of spec, extras, evidence with open comments when no file is touched', () => {
-      const review = reviewFixture({ comments: [comment('c1', 'evidence', 'trial-bar.png'), comment('c2', 'extra', 'architecture.md')], nextCommentId: 3 })
-      expect(landingSection(detail, review)).toBe('extras')
-      expect(landingSection(detail, reviewFixture({ comments: [comment('c1', 'spec', 'jira.md')], nextCommentId: 2 }))).toBe('spec')
-    })
-
-    it('opens files for an overall comment or a decision alone', () => {
-      expect(landingSection(detail, reviewFixture({ comments: [comment('c1', 'overall', null)], nextCommentId: 2 }))).toBe('files')
+      expect(landingSection(detail, reviewFixture({ comments: [comment('c1', 'spec', 'jira.md')], nextCommentId: 2 }))).toBe('files')
+      expect(landingSection(detail, reviewFixture({ comments: [comment('c1', 'evidence', 'trial-bar.png')], nextCommentId: 2 }))).toBe('files')
       expect(landingSection(detail, reviewFixture({ overall: { decision: 'approve' } }))).toBe('files')
-    })
-
-    it('opens files when only resolved artifact comments exist', () => {
-      const review = reviewFixture({ comments: [comment('c1', 'spec', 'jira.md', { resolvedAt: '2026-09-21T00:00:00.000Z' })], nextCommentId: 2 })
-      expect(landingSection(detail, review)).toBe('files')
     })
 
     it('opens files when a verdict went stale (the file changed)', () => {
       const review = reviewFixture({ files: judged('approved') })
       expect(landingSection(withChangedFile(detail, files[0]?.path ?? ''), review)).toBe('files')
-    })
-
-    it('prefers files over artifact comments once a file has a verdict', () => {
-      const review = reviewFixture({ files: judged('approved', 1), comments: [comment('c1', 'spec', 'jira.md')], nextCommentId: 2 })
-      expect(landingSection(detail, review)).toBe('files')
     })
   })
 

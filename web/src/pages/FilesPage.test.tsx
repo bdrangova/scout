@@ -81,6 +81,8 @@ describe('FilesPage', () => {
 
   beforeEach(() => {
     window.localStorage.clear()
+    // Most of these tests are about the file cards: the session was last used in the File view, so a bare `/files` opens them.
+    window.localStorage.setItem(`scout:changes-mode:${SESSION_ID}`, 'swipe')
   })
 
   // Each test re-stubs fetch; un-stubbing only at the end keeps the unmount keepalive save mocked.
@@ -100,9 +102,10 @@ describe('FilesPage', () => {
     expect(await within(card).findByTestId('patch-diff')).toHaveTextContent('diff --git')
     expect(within(card).getByRole('button', { name: 'Approve' })).toBeInTheDocument()
     expect(within(card).getByRole('button', { name: 'Reject' })).toBeInTheDocument()
-    const collapsed = within(card).getByRole('button', { name: 'Comment on TrialBar.tsx' })
+    // One entry to commenting: the Comment button (no folded "Leave a comment…" row beside it).
+    expect(within(card).queryByRole('button', { name: 'Comment on TrialBar.tsx' })).not.toBeInTheDocument()
     expect(within(card).queryByRole('textbox', { name: 'Comment on TrialBar.tsx' })).not.toBeInTheDocument()
-    fireEvent.click(collapsed)
+    fireEvent.click(within(card).getByRole('button', { name: 'Comment' }))
     expect(within(card).getByRole('textbox', { name: 'Comment on TrialBar.tsx' })).toBeInTheDocument()
     expect(screen.getByText('1 / 6')).toBeInTheDocument()
   })
@@ -289,18 +292,18 @@ describe('FilesPage', () => {
     )
     const panel = () => screen.findByRole('heading', { level: 2, name: 'Review complete' })
 
-    it('shows the end panel over the blurred deck instead of going to Submit; the verdict keys are off and a step leaves it', async () => {
+    it('shows the end panel over the blurred deck instead of opening Send; the verdict keys are off and a step leaves it', async () => {
       const api = renderFiles(`/s/${SESSION_ID}/files`, reviewResponseFixture(reviewFixture({ files: allButFirst })))
       const card = await firstCard()
       const user = userEvent.setup()
       await user.click(within(card).getByRole('button', { name: 'Approve' }))
       expect(await panel()).toBeInTheDocument()
       expect(screen.queryByText('Submit page')).not.toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'Submit' })).toHaveAttribute('href', `/s/${SESSION_ID}/submit`)
+      expect(screen.getByRole('link', { name: 'Send' })).toHaveAttribute('href', `/s/${SESSION_ID}/files?send=1`)
       // The end panel's section links and the bar's tabs.
       expect(screen.getAllByRole('link', { name: 'Evidence 2' })).toHaveLength(2)
-      // The bar's Submit tab turns green (named ready) and the rail stays live and says the same thing.
-      expect(within(screen.getByRole('banner')).getByRole('link', { name: /^Submit, ready/ })).toBeInTheDocument()
+      // The bar's Send button turns green (named ready).
+      expect(within(screen.getByRole('banner')).getByRole('button', { name: /^Send, ready/ })).toBeInTheDocument()
       // The deck is still there, out of reach.
       expect(screen.queryByRole('article')).not.toBeInTheDocument()
       expect(screen.getByRole('article', { hidden: true })).toHaveAttribute('data-verdict', 'approved')
@@ -316,12 +319,12 @@ describe('FilesPage', () => {
       expect(screen.getByRole('article', { name: P0 })).toBeInTheDocument()
     })
 
-    it('"Back to files" and a file picked in the tree leave the end panel', async () => {
+    it('"Back to changes" and a file picked in the tree leave the end panel', async () => {
       renderFiles(`/s/${SESSION_ID}/files`, reviewResponseFixture(reviewFixture({ files: allButFirst })))
       const card = await firstCard()
       fireEvent.click(within(card).getByRole('button', { name: 'Approve' }))
       await panel()
-      fireEvent.click(screen.getByRole('button', { name: 'Back to files' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Back to changes' }))
       await waitFor(() => expect(screen.queryByRole('heading', { level: 2, name: 'Review complete' })).not.toBeInTheDocument())
       expect(screen.getByRole('article', { name: P0 })).toBeInTheDocument()
 
@@ -345,21 +348,12 @@ describe('FilesPage', () => {
     })
   })
 
-  it('renders every card in scroll mode, persists the mode and makes a clicked card current', async () => {
+  it('reads the retired ?mode=scroll as swipe: one card at a time, saved as swipe', async () => {
     const api = renderFiles(`/s/${SESSION_ID}/files?mode=scroll`)
     await firstCard()
-    const cards = screen.getAllByRole('article')
-    expect(cards).toHaveLength(files.length)
-    expect(cards[0]).toHaveAttribute('data-active', 'true')
-    expect(screen.getByText('Binary file')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Show diff anyway' })).toBeInTheDocument()
-    expect(screen.queryByText('1 / 6')).not.toBeInTheDocument()
-
-    const second = cards[1]
-    if (!second) throw new Error('missing second card')
-    fireEvent.click(within(second).getByText('useTrial.ts'))
-    await waitFor(() => expect(second).toHaveAttribute('data-active', 'true'))
-    await waitFor(() => expect(api.puts.at(-1)?.review.ui.mode).toBe('scroll'), { timeout: 1500 })
+    expect(screen.getAllByRole('article')).toHaveLength(1)
+    expect(screen.getByText('1 / 6')).toBeInTheDocument()
+    await waitFor(() => expect(api.puts.at(-1)?.review.ui.mode).toBe('swipe'), { timeout: 1500 })
   })
 
   it('lists the files in the sidebar tree, follows the current file and goes to a clicked one', async () => {
@@ -374,29 +368,30 @@ describe('FilesPage', () => {
     expect(await screen.findByRole('article', { name: files[3]?.path ?? '' })).toBeInTheDocument()
   })
 
-  it('B and the bar toggle hide and show the rail; the closed toggle wears the progress and the choice is remembered', async () => {
+  it('B and the toggle in the bar hide and show the rail; the progress stays in the bar and the choice is remembered', async () => {
     renderFiles(`/s/${SESSION_ID}/files`)
     await firstCard()
     const bar = screen.getByRole('banner')
     expect(screen.getByRole('complementary', { name: 'Session panel' })).toBeInTheDocument()
-    expect(within(bar).getByRole('button', { name: 'Hide sidebar' })).toHaveAttribute('aria-expanded', 'true')
-    expect(within(bar).queryByTitle(/^Reviewed \d+ of \d+$/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Hide sidebar' })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(bar).getByRole('region', { name: 'Review progress' })).toHaveTextContent('0 of 6 reviewed')
     fireEvent.keyDown(window, { key: 'b' })
     expect(screen.queryByRole('complementary', { name: 'Session panel' })).not.toBeInTheDocument()
     expect(window.localStorage.getItem('scout:rail')).toBe('closed')
-    const show = within(bar).getByRole('button', { name: 'Show sidebar' })
+    const show = screen.getByRole('button', { name: 'Show sidebar' })
     expect(show).toHaveAttribute('aria-expanded', 'false')
-    expect(within(show).getByText('0/6')).toBeInTheDocument()
+    expect(within(bar).getByRole('region', { name: 'Review progress' })).toHaveTextContent('0 of 6 reviewed')
     fireEvent.click(show)
     expect(screen.getByRole('complementary', { name: 'Session panel' })).toBeInTheDocument()
     expect(window.localStorage.getItem('scout:rail')).toBe('open')
   })
 
-  it('has the timeline in the page column on the page background, with no hide button on the tree header', async () => {
+  it('has the timeline in the page column\'s one slim bottom bar, with no hide button on the tree header', async () => {
     renderFiles(`/s/${SESSION_ID}/files`)
     await firstCard()
     const timeline = screen.getByRole('region', { name: 'Commits' })
     expect(screen.getByRole('main')).toContainElement(timeline)
+    expect(timeline.closest('[data-slot="changes-bottom-bar"]')).not.toBeNull()
     expect(screen.getByRole('complementary', { name: 'Session panel' })).not.toContainElement(timeline)
     expect(within(timeline).queryByRole('button', { name: /sidebar/i })).not.toBeInTheDocument()
     expect(within(screen.getByRole('complementary', { name: 'Session panel' })).queryByRole('button', { name: /^Hide/ })).not.toBeInTheDocument()
@@ -421,11 +416,9 @@ describe('FilesPage', () => {
     await waitFor(() => expect(api.puts.some((put) => put.review.files[P1]?.verdict === 'approved')).toBe(true))
     expect(grid.querySelector(`[data-path="${P1}"]`)).toHaveAttribute('data-verdict', 'approved')
 
-    window.localStorage.setItem('scout:last-card-mode', 'scroll')
     fireEvent.click(screen.getByRole('button', { name: files[2]?.path ?? '' }))
-    const cards = await screen.findAllByRole('article')
-    expect(cards).toHaveLength(files.length)
-    await waitFor(() => expect(screen.getByRole('article', { name: files[2]?.path ?? '' })).toHaveAttribute('data-active', 'true'))
+    expect(await screen.findAllByRole('article')).toHaveLength(1)
+    expect(await screen.findByRole('article', { name: files[2]?.path ?? '' })).toBeInTheDocument()
   })
 
   describe('with a commit scope', () => {
@@ -495,7 +488,7 @@ describe('FilesPage', () => {
       await waitFor(() => expect(api.puts.some((put) => put.review.files[P3]?.verdict === 'approved')).toBe(true))
       expect(api.puts.find((put) => put.review.files[P3]?.verdict === 'approved')?.review.files[P3]?.fingerprint).toBe(files[3]?.fingerprint)
 
-      // The full diff is now complete, but the scope view stays instead of going to Submit.
+      // The full diff is now complete, but the scope view stays instead of opening Send.
       await user.click(within(second).getByRole('button', { name: 'Approve' }))
       await waitFor(() => expect(api.puts.some((put) => put.review.files[P1]?.verdict === 'approved')).toBe(true))
       expect(screen.queryByText('Submit page')).not.toBeInTheDocument()

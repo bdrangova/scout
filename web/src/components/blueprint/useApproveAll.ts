@@ -16,7 +16,7 @@ export interface ApproveAll {
 }
 
 /**
- * "Approve all" of the Blueprint page: the Files page's own SET_VERDICT action per file (pinned to the file's fingerprint), no comment
+ * "Approve all" of the Diagram view: the Files page's own SET_VERDICT action per file (pinned to the file's fingerprint), no comment
  * and no toast per file. What each file had before is kept so Undo can restore it exactly (a file with no entry gets none back).
  */
 export function useApproveAll(treeFiles: readonly TreeFile[]): ApproveAll {

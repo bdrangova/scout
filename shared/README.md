@@ -273,6 +273,10 @@ GET  /sessions                                    SessionListItem[] newest first
 GET  /sessions/archived[?kind=code-review|test-run] ArchivedSession[] newest archivedAt first; optional kind filter, otherwise all kinds (registered before /sessions/:id)
 GET  /sessions/:id                                SessionDetail (tree from the cache, recomputed when stale); 404 unknown or malformed id,
                                                   422 { error: 'repo-missing: <path>' } when the repository is gone, 422 for an invalid manifest or a git failure
+GET  /sessions/:id/test-runs                      TestRunSummary[] newest first: the live test runs of the same work as a development or PR-review session
+                                                  (same realpath'd folder, or same main repository and same branch; `mode` is in the summary when the run's index names one);
+                                                  [] for a test run itself, 404 unknown id
+GET  /sessions/:id/workspace                      SessionSummary | null: for a test run, the newest development session of the same work (same rule as above); null for a run with none and for any other session; 404 unknown id
 POST /sessions/:id/archive                        → { id }; moves sessions/<id> to archive/<id> (emits session.removed via the watcher);
                                                   404 unknown, 409 { error: 'run-active' } while a run is queued or running
 POST /sessions/:id/unarchive                      → { id }; moves it back (emits session.added); 404 not archived, 409 { error: 'exists' }
@@ -354,7 +358,9 @@ A test run is a second session kind in the same store: `~/.scout/sessions/<id>/`
 
 ```ts
 TestRunIndex = {
-  schemaVersion: 1, runId: string, title: string, feature: string|null, area: string|null, createdAt, updatedAt,
+  schemaVersion: 1, runId: string, title: string, feature: string|null, area: string|null,
+  mode?: 'fix'|'change'|'feature'|'test', base?: string, branch?: string,   // mode: fix = bug before / fixed after; change = old vs new; feature = after only; test = plain steps. base / branch name the checkouts the before / after captures came from. Absent mode = a plain run
+  createdAt, updatedAt,
   publishedBy: { plan?: P, dataSetup?: P, run?: P },          // P = { at: iso, hashes?: Record<string,string> } (source hashes, so a rerun rewrites only what changed)
   roots: Record<alias, relPath>,                              // alias /^[a-z][a-z0-9-]*$/; `run` must exist and be "."
   pages: ('gaps'|'data-setup'|'logs')[],                      // optional pages, default []
@@ -370,11 +376,12 @@ Scenario = { id /^[A-Za-z][\w-]*$/, title, status: 'planned'|'pass'|'fail'|'unce
   evidence: { videos, screenshots, data: Evidence[] },      // each defaults to []
   logs: { path: Ref, from: line>=1, to: line>=from, label? }[],  // excerpts
   links: { gaps: string[] /* gap ids */, bugs: string[] /* bug slugs */ }, notes?, order: int>=0 }
-Step = { label?, action?, expected?, observed?, result? }
+Step = { label?, action?, expected?, observed?, result? /* free text; `pass` / `fail` show as a chip */, before?: Capture, after?: Capture }
+Capture = { image?: Ref, video?: Ref, caption? }   // one side of a before / after pair; a step with one side only reads "New on branch" / "Before only"
 Evidence = { path: Ref, caption?, layer?, atSec? /* chapter on the video timeline */ }
 ```
 
-`roots` values are relative to the run folder and stay inside it: no leading `/`, no drive letter, no `..` segment, no NUL. A new run starts with `{ run: '.', plan: 'plan', bugs: 'bugs' }` (`plan/` holds the copied `test-plan.md`, `bugs/` the copied bug folders). The server additionally refuses a root whose real path (a symlink included) leaves the real run folder (422 "leaves the run folder").
+Step captures are servable run files like evidence (`stepCaptureRefs(steps)` lists them), count in the scenario's fingerprint and in `missing` when absent, and a flat `evidence` list keeps working beside them. `roots` values are relative to the run folder and stay inside it: no leading `/`, no drive letter, no `..` segment, no NUL. A new run starts with `{ run: '.', plan: 'plan', bugs: 'bugs' }` (`plan/` holds the copied `test-plan.md`, `bugs/` the copied bug folders). The server additionally refuses a root whose real path (a symlink included) leaves the real run folder (422 "leaves the run folder").
 
 **Refs.** Every path in the index is `<alias>:<relative path>` (`RunRefSchema`, `/^[a-z][a-z0-9-]*:[^\0]+$/`), no leading `/` and no `..` segment on either separator. `parseRunRef(ref)` returns `{ alias, path }` or `null`. Example: `run:scenarios/s1-pass/videos/a.mp4`, `bugs:x/x.md`, `plan:test-plan.md`.
 

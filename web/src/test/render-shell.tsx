@@ -1,12 +1,15 @@
 import { mergeComments, progress, scenarioReviewItem, type ReviewItem, type Resolutions, type Review, type SessionDetail } from '@scout/shared'
 import { render, screen } from '@testing-library/react'
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router'
 import { vi } from 'vitest'
 import { RailSlotProvider } from '@/components/layout/RailSlot'
+import { PrReviewContext } from '@/components/prreview/pr-review-context'
 import { ShellConfigProvider } from '@/components/layout/ShellConfigProvider'
 import { SessionBar } from '@/components/layout/SessionBar'
 import { SessionRail } from '@/components/layout/SessionRail'
+import { SendProvider } from '@/components/send/SendProvider'
+import { SendSheet } from '@/components/send/SendSheet'
 import { SidebarProvider } from '@/components/layout/SidebarProvider'
 import type { UnsavedDraft } from '@/lib/comment-drafts'
 import { isTestRunDetail } from '@/lib/detail-kind'
@@ -24,9 +27,10 @@ export interface ShellOptions {
   review?: Review
   resolutions?: Resolutions | null
   saveStatus?: SaveStatus
-  onHelp?: () => void
   /** Composers holding text that was not added. */
   unsavedDrafts?: UnsavedDraft[]
+  /** Wrap the bar in the Send provider and render the Send sheet, as a code or PR review has (default: none, as a test run has). */
+  send?: boolean
   /** The page rendered in the content column (default: nothing). */
   page?: ReactNode
   /** Records the review actions the page dispatches (default: a mock nobody reads). */
@@ -41,7 +45,7 @@ export interface ShellOptions {
  * The session bar and rail around a page, on the given route (`/s/:id/...`, or `/t/:id/...` for a test run), with a fixed review (no provider,
  * no network). The page can render into the rail with `RailSection`.
  */
-export function renderShell(path: string, { kind: kindOption, detail: detailOption, review = reviewFixture(), resolutions = null, saveStatus = 'idle', onHelp = vi.fn(), page = null, unsavedDrafts = [], dispatch = vi.fn(), fileReview = () => null, setVerdict = () => false }: ShellOptions = {}) {
+export function renderShell(path: string, { kind: kindOption, detail: detailOption, review = reviewFixture(), resolutions = null, saveStatus = 'idle', page = null, send = false, unsavedDrafts = [], dispatch = vi.fn(), fileReview = () => null, setVerdict = () => false }: ShellOptions = {}) {
   const kind: SessionKind = kindOption ?? (detailOption && isTestRunDetail(detailOption) ? 'test-run' : 'code-review')
   const detail = detailOption ?? (kind === 'test-run' ? testRunDetailFixture : sessionDetailFixture)
   const items: readonly ReviewItem[] = isTestRunDetail(detail) ? detail.scenarios.map(scenarioReviewItem) : detail.tree.files
@@ -63,11 +67,14 @@ export function renderShell(path: string, { kind: kindOption, detail: detailOpti
     flushSave: () => Promise.resolve(true),
     reload: () => {},
   }
+  const Send = send ? SendProvider : Fragment
+  const prReview = kind === 'pr-review' && !isTestRunDetail(detail) ? detail : null
   render(
     <ThemeProvider defaultTheme="light">
       <MemoryRouter initialEntries={[path]}>
         <SessionContext.Provider value={{ sessionId: SESSION_ID, detail, reload: () => {} }}>
           <ReviewStateContext.Provider value={value}>
+            <PrReviewContext.Provider value={prReview}>
             <ShellConfigProvider kind={kind}>
               <Routes>
                 <Route
@@ -75,11 +82,14 @@ export function renderShell(path: string, { kind: kindOption, detail: detailOpti
                   element={
                     <SidebarProvider>
                       <RailSlotProvider>
-                        <SessionBar onHelp={onHelp} />
-                        <SessionRail />
-                        <main>
-                          <Outlet />
-                        </main>
+                        <Send>
+                          <SessionBar />
+                          <SessionRail />
+                          <main>
+                            <Outlet />
+                          </main>
+                          {send && <SendSheet />}
+                        </Send>
                       </RailSlotProvider>
                     </SidebarProvider>
                   }
@@ -88,10 +98,11 @@ export function renderShell(path: string, { kind: kindOption, detail: detailOpti
                 </Route>
               </Routes>
             </ShellConfigProvider>
+            </PrReviewContext.Provider>
           </ReviewStateContext.Provider>
         </SessionContext.Provider>
       </MemoryRouter>
     </ThemeProvider>,
   )
-  return { bar: screen.getByRole('banner'), onHelp }
+  return { bar: screen.getByRole('banner') }
 }

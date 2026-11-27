@@ -1,10 +1,10 @@
 import { useMemo } from 'react'
 import { Navigate, useParams } from 'react-router'
 import { ShellConfigProvider } from '@/components/layout/ShellConfigProvider'
+import { SessionLoading } from '@/components/layout/SessionLoading'
 import { SessionError } from '@/components/layout/SessionError'
 import { SessionErrorBar } from '@/components/layout/SessionErrorBar'
 import { SessionShell } from '@/components/layout/SessionShell'
-import { StatusDot } from '@/components/ui/status-dot'
 import { isTestRunDetail } from '@/lib/detail-kind'
 import { sessionTabTitle, useDocumentTitle } from '@/lib/document-title'
 import { useSessionDetail } from '@/lib/hooks'
@@ -21,7 +21,7 @@ export function TestRunLayout() {
   )
   useDocumentTitle(detail ? sessionTabTitle(detail) : null)
 
-  if (!id) return <Navigate to="/t" replace />
+  if (!id) return <Navigate to="/" replace />
 
   if (error) {
     return (
@@ -32,14 +32,7 @@ export function TestRunLayout() {
     )
   }
 
-  if (!value) {
-    return (
-      <main className="flex items-center justify-center gap-2.5 px-6 py-24 text-sm font-semibold text-ink-muted" aria-busy="true">
-        <StatusDot tone="info" pulse label="" />
-        Loading test run…
-      </main>
-    )
-  }
+  if (!value) return <SessionLoading label="Loading test run…" />
 
   // A code review opened under /t: hand it to its own routes.
   if (!isTestRunDetail(value.detail)) return <Navigate to={`/s/${encodeURIComponent(id)}`} replace />

@@ -2,12 +2,12 @@ import { Segmented, SegmentedItem } from '@/components/ui/segmented'
 import { FileTypeFilter } from './FileTypeFilter'
 import { FILE_FILTERS, type FileFilterState } from './useFileFilter'
 
-/** The Files page's filters above every mode: verdict buckets with counts, and the file-type multiselect. */
+/** The Changes toolbar's filters (Grid and File): verdict buckets with counts, then the file-type multiselect at the far right. */
 export function FileFilterBar({ state }: { state: FileFilterState }) {
   const { filter, setFilter, counts, typeOptions, types } = state
   return (
-    <div className="flex items-start justify-between gap-4">
-      <Segmented aria-label="Show files" className="max-w-full overflow-x-auto overflow-y-hidden">
+    <>
+      <Segmented aria-label="Show files" className="min-w-0 overflow-x-auto overflow-y-hidden">
         {FILE_FILTERS.map((option) => (
           <SegmentedItem
             key={option.id}
@@ -20,7 +20,11 @@ export function FileFilterBar({ state }: { state: FileFilterState }) {
           </SegmentedItem>
         ))}
       </Segmented>
-      {typeOptions.length > 0 && <FileTypeFilter options={typeOptions} selected={types.selected} onToggle={types.toggle} onClear={types.clear} />}
-    </div>
+      {typeOptions.length > 0 && (
+        <div className="ml-auto">
+          <FileTypeFilter options={typeOptions} selected={types.selected} onToggle={types.toggle} onClear={types.clear} />
+        </div>
+      )}
+    </>
   )
 }

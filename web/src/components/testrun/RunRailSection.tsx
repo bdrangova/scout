@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { RailSection } from "@/components/layout/RailSlot";
+import { Badge } from "@/components/ui/badge";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
 export interface RunRailSectionProps {
@@ -25,11 +26,11 @@ export function RunRailSection({ heading, count, shown, picker, action, children
     <RailSection>
       <TooltipProvider delay={150}>
         <div data-slot="run-rail" className="flex min-h-0 flex-1 flex-col">
-          <div className="flex shrink-0 flex-col gap-2.5 border-b-fine border-line px-3.5 py-3">
-            <div className="flex items-center gap-2">
-              <h2 className="m-0 text-[13px] font-bold">{heading}</h2>
+          <div className="flex shrink-0 flex-col gap-2.5 border-b-fine border-line px-3.5 py-3.5">
+            <div className="flex h-7 items-center gap-2">
+              <h2 className="m-0 text-[15px] font-bold">{heading}</h2>
               {count !== undefined && (
-                <span className="text-xs font-semibold text-ink-muted tabular-nums">{shown === undefined ? count : `${shown} of ${count}`}</span>
+                <Badge>{shown === undefined ? count : `${shown} of ${count}`}</Badge>
               )}
               {action && <span className="ml-auto">{action}</span>}
             </div>

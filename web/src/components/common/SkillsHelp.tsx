@@ -36,14 +36,14 @@ export function SkillsHelp({ open, onOpenChange }: SkillsHelpProps) {
   const groups = withPackHelp(SKILL_GROUPS, usePackHelp(open))
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="grid-rows-[auto_minmax(0,1fr)_auto] overflow-y-hidden sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>Skills</DialogTitle>
           <DialogDescription>
             Install: <code className="font-mono text-xs text-ink">scout install --repo &lt;path&gt;</code>. Loop: publish → review → apply.
           </DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-5">
+        <div className="flex min-h-0 flex-col gap-5 overflow-y-auto pr-1">
           {groups.map((group) => (
             <section key={group.title} aria-label={group.title} className="flex flex-col gap-2">
               <Eyebrow as="h3">{group.title}</Eyebrow>

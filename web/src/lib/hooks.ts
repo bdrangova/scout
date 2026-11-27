@@ -76,6 +76,32 @@ export function useAsync<T>(key: string | null, load: () => Promise<T>): AsyncSt
   }
 }
 
+const kept = new Map<string, unknown>()
+
+/**
+ * `useAsync`, but a view that comes back in the same page visit shows its last answer for `key` at once (kept in memory only) while the fresh
+ * load runs: `loading` is then false and `busy` true. For views the reader flips between, so a flip never shows a loading state twice.
+ */
+export function useKeptAsync<T>(key: string | null, load: () => Promise<T>): AsyncState<T> {
+  const state = useAsync(key, load)
+  useEffect(() => {
+    if (key !== null && state.data !== null) kept.set(key, state.data)
+  }, [key, state.data])
+  if (key === null || state.data !== null || !kept.has(key)) return state
+  return { ...state, data: kept.get(key) as T, loading: false }
+}
+
+/** Loads `key`'s answer ahead of the view that will ask for it with `useKeptAsync`, so its first visit shows no loading state. Skipped when an answer is kept; a failure is left to the view. */
+export function preloadKept<T>(key: string, load: () => Promise<T>): void {
+  if (kept.has(key)) return
+  void load().then(
+    (value) => {
+      if (!kept.has(key)) kept.set(key, value)
+    },
+    () => undefined,
+  )
+}
+
 /**
  * `useAsync`, but shows the last answer for `key` at once (from an earlier visit) while the fresh load runs.
  * With a saved copy `loading` is false and `busy` true until the fresh answer arrives; a failed load keeps the cached answer and reports the error.
@@ -213,7 +239,8 @@ export function useFilePatch(
   { force = false, enabled = true, fingerprint = '', scope = null }: FilePatchOptions = {},
 ): FilePatchState {
   const key = enabled ? `patch:${sessionId}:${scope ?? ''}:${path}:${fingerprint}:${force ? 'force' : 'plain'}` : null
-  const state = useAsync(key, () => apiGet<string>(filePatchPath(sessionId, path, force, scope)))
+  // Kept: a card the reader comes back to (File and Grid, the previous file) shows its diff at once, the key holding the fingerprint, while the fresh answer loads.
+  const state = useKeptAsync(key, () => apiGet<string>(filePatchPath(sessionId, path, force, scope)))
   const status = state.error instanceof ApiRequestError ? state.error.status : null
   const isLarge = status === 413
   const isOmitted = status === 410

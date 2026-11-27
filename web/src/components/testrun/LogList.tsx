@@ -1,10 +1,9 @@
 import type { RunLog, Scenario } from "@scout/shared";
 import { Link } from "react-router";
-import { testRunRoute } from "@/lib/paths";
+import { useRunPlace } from "@/lib/run-place";
 import { cn } from "@/lib/utils";
 
 export interface LogListProps {
-  sessionId: string;
   logs: readonly RunLog[];
   scenarios: readonly Scenario[];
   selected: string;
@@ -13,12 +12,12 @@ export interface LogListProps {
 
 /** The run's logs for the rail, each with chips of the scenarios that link to it; the selected one is the current card. */
 export function LogList({
-  sessionId,
   logs,
   scenarios,
   selected,
   onSelect,
 }: LogListProps) {
+  const place = useRunPlace();
   return (
     <ul aria-label="Logs" className="m-0 flex list-none flex-col gap-1 p-0">
       {logs.map((log) => {
@@ -53,7 +52,7 @@ export function LogList({
                 {linked.map((scenario) => (
                   <li key={scenario.id} className="min-w-0 max-w-full">
                     <Link
-                      to={testRunRoute(sessionId, "review", scenario.id)}
+                      to={place.link(scenario.id)}
                       title={scenario.title}
                       className="inline-flex h-5 max-w-full items-center rounded-full border-fine border-line bg-paper px-2 text-[11px] font-bold text-ink hover:bg-hover"
                     >

@@ -69,6 +69,28 @@ export function ScenarioSidebar({
                     {open}
                   </span>
                 )}
+                {scenario.links.bugs.length > 0 && (
+                  <Tag
+                    tone="err"
+                    size="sm"
+                    data-slot="linked-bugs"
+                    title={`${scenario.links.bugs.length} linked ${scenario.links.bugs.length === 1 ? "bug" : "bugs"}`}
+                    aria-label={`${scenario.links.bugs.length} linked ${scenario.links.bugs.length === 1 ? "bug" : "bugs"}`}
+                  >
+                    Bug {scenario.links.bugs.length}
+                  </Tag>
+                )}
+                {scenario.links.gaps.length > 0 && (
+                  <Tag
+                    tone="warn"
+                    size="sm"
+                    data-slot="linked-gaps"
+                    title={`${scenario.links.gaps.length} linked ${scenario.links.gaps.length === 1 ? "gap" : "gaps"}`}
+                    aria-label={`${scenario.links.gaps.length} linked ${scenario.links.gaps.length === 1 ? "gap" : "gaps"}`}
+                  >
+                    Gap {scenario.links.gaps.length}
+                  </Tag>
+                )}
                 {fileIsUpdated(review, item) && (
                   <Tag tone="warn" size="sm">
                     updated

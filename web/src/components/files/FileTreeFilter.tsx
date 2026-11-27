@@ -2,6 +2,7 @@ import { Search, TextSearch, X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { Hint } from '@/components/ui/hint'
 
 interface FileTreeFilterProps {
   query: string
@@ -43,32 +44,34 @@ export function FileTreeFilter({ query, onChange, matches, contents = false, onT
           className="pr-8 pl-8 [&::-webkit-search-cancel-button]:hidden"
         />
         {query !== '' && (
-          <button
-            type="button"
-            aria-label="Clear filter"
-            title="Clear filter"
-            onClick={() => onChange('')}
-            className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-ink-muted hover:bg-hover hover:text-ink"
-          >
-            <X aria-hidden className="size-3.5" />
-          </button>
+          <Hint label="Clear filter">
+            <button
+              type="button"
+              aria-label="Clear filter"
+              onClick={() => onChange('')}
+              className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-ink-muted hover:bg-hover hover:text-ink"
+            >
+              <X aria-hidden className="size-3.5" />
+            </button>
+          </Hint>
         )}
       </div>
       {commented}
       {onToggleContents && (
-        <button
-          type="button"
-          aria-pressed={contents}
-          aria-label="Search file contents"
-          title={contents ? 'Back to filtering file names' : 'Search file contents'}
-          onClick={onToggleContents}
-          className={cn(
-            'flex size-8 shrink-0 items-center justify-center rounded-md border-fine border-line text-ink-muted hover:bg-hover hover:text-ink',
-            contents && 'border-ink bg-ink text-paper hover:bg-ink hover:text-paper',
-          )}
-        >
-          <TextSearch aria-hidden className="size-4" />
-        </button>
+        <Hint label={contents ? 'Back to filtering file names' : 'Search file contents'}>
+          <button
+            type="button"
+            aria-pressed={contents}
+            aria-label="Search file contents"
+            onClick={onToggleContents}
+            className={cn(
+              'flex size-8 shrink-0 items-center justify-center rounded-md border-fine border-line text-ink-muted hover:bg-hover hover:text-ink',
+              contents && 'border-ink bg-ink text-paper hover:bg-ink hover:text-paper',
+            )}
+          >
+            <TextSearch aria-hidden className="size-4" />
+          </button>
+        </Hint>
       )}
       {matches && (
         <span className="shrink-0 text-xs font-semibold text-ink-muted tabular-nums" aria-live="polite">

@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { CommentList } from '@/components/common/CommentList'
+import { useSessionLink } from '@/components/send/session-link'
 import { Tag } from '@/components/ui/tag'
 import { VERDICT_STYLE } from '@/lib/verdict'
 import type { CommentActions } from '@/state/useCommentActions'
@@ -13,6 +14,7 @@ export interface TargetBlockProps extends CommentActions {
 
 /** One target (a file, an evidence item, …): its link, its verdict chip, its open and resolved comments, then the GitHub PR threads left on it. */
 export function TargetBlock({ group, onEdit, onDelete, onResolve, onReopen }: TargetBlockProps) {
+  const link = useSessionLink()
   const open = group.comments.filter((comment) => comment.status === 'open')
   const resolved = group.comments.filter((comment) => comment.status === 'resolved')
   const chip = group.chip ? VERDICT_STYLE[group.chip] : null
@@ -20,7 +22,7 @@ export function TargetBlock({ group, onEdit, onDelete, onResolve, onReopen }: Ta
   return (
     <div className="flex flex-col gap-2" aria-label={group.label}>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <Link to={group.to} relative="path" className="truncate font-mono text-[13px] font-semibold text-ink hover:underline">
+        <Link {...link(group.to)} className="truncate font-mono text-[13px] font-semibold text-ink hover:underline">
           {group.label}
         </Link>
         {chip && ChipIcon && (

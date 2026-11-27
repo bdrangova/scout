@@ -64,13 +64,58 @@ export const WorktreeSummarySchema = z.object({
   /** The PR of the newest linked session that knows one; null when none does. */
   pr: PrSummarySchema.nullable(),
   sessions: WorktreeSessionCountsSchema,
+  /** Ids of those live sessions (newest first), to match them with `GET /sessions`. */
+  sessionIds: z.array(z.string()),
 })
 export type WorktreeSummary = z.infer<typeof WorktreeSummarySchema>
+
+/** What git says about a checkout: shared by the main checkouts and the other checkouts live sessions work in. */
+const CheckoutGitFields = {
+  /** Absolute path (posix separators). */
+  path: z.string().min(1),
+  /** Last segment of `path`. */
+  name: z.string().min(1),
+  /** Checked-out branch right now; null on a detached HEAD or when the folder is not a git checkout. */
+  branch: z.string().nullable(),
+  /** First Jira-style key in the branch name, upper-cased; null when none. */
+  ticket: z.string().nullable(),
+  baseRef: z.string().nullable(),
+  ahead: nonNegativeInt.nullable(),
+  behind: nonNegativeInt.nullable(),
+  stats: z.object({ files: nonNegativeInt, additions: nonNegativeInt, deletions: nonNegativeInt }),
+  uncommitted: nonNegativeInt,
+  /** Live, non-archived sessions whose working directory is this checkout (newest first). */
+  sessionIds: z.array(z.string()),
+}
+
+/**
+ * The main checkout of a repository the worktree folders belong to (the folder holding `.git`). Read with read-only git;
+ * `defaultBranch` is the base ref without its remote (`origin/master` becomes `master`; null without a base) and
+ * `onDefaultBranch` is false when something else is checked out there right now.
+ */
+export const MainCheckoutSchema = z.object({
+  ...CheckoutGitFields,
+  defaultBranch: z.string().nullable(),
+  onDefaultBranch: z.boolean(),
+})
+export type MainCheckout = z.infer<typeof MainCheckoutSchema>
+
+/** A checkout some live session works in that is neither a listed worktree nor a main checkout (no branch and zero counts when it is not a git checkout). */
+export const LooseCheckoutSchema = z.object({
+  ...CheckoutGitFields,
+  /** Absolute path of its main checkout; null when it has none. */
+  mainRepo: z.string().nullable(),
+})
+export type LooseCheckout = z.infer<typeof LooseCheckoutSchema>
 
 /** `GET /worktrees`. Items sorted by name. A folder that is missing or unreadable is reported, not fatal. */
 export const WorktreeListResponseSchema = z.object({
   folders: z.array(z.string()),
   items: z.array(WorktreeSummarySchema),
+  /** The main checkout of every repository the folders hold worktrees of (or that a folder is), sorted by name. */
+  mainCheckouts: z.array(MainCheckoutSchema),
+  /** Other checkouts of live sessions, sorted by path. */
+  looseCheckouts: z.array(LooseCheckoutSchema),
   errors: z.array(z.object({ folder: z.string(), error: z.string() })),
 })
 export type WorktreeListResponse = z.infer<typeof WorktreeListResponseSchema>

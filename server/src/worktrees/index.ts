@@ -1,17 +1,19 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { agentCwd, manifestKind } from '@scout/shared'
-import type { SessionListItem, SessionSummary, TestRunSummary, WorktreeDetail, WorktreeListResponse, WorktreeSummary } from '@scout/shared'
-import { git } from '@scout/shared/git/run'
+import type { LooseCheckout, MainCheckout, SessionListItem, SessionSummary, TestRunSummary, WorktreeDetail, WorktreeListResponse, WorktreeSummary } from '@scout/shared'
+import { git, gitTry } from '@scout/shared/git/run'
 import { HttpError, conflict, errorMessage, notFound } from '../errors.ts'
 import { readSettings } from '../settings.ts'
 import type { Store } from '../store/index.ts'
 import { discoverWorktrees, worktreeId } from './discover.ts'
-import { summarizeWorktree } from './summary.ts'
+import type { FoundWorktree } from './discover.ts'
+import { runningApps } from './running-apps.ts'
+import { defaultBranchOf, summarizeWorktree } from './summary.ts'
 import type { WorktreeBase } from './summary.ts'
 
 /** Worktrees summarised at once; each runs several git processes. */
-const CONCURRENCY = 4
+const CONCURRENCY = 8
 
 async function mapLimited<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = new Array<R>(items.length)
@@ -37,32 +39,61 @@ function isListed(item: SessionListItem): item is SessionSummary | TestRunSummar
   return !('error' in item)
 }
 
+interface LinkedSession {
+  id: string
+  kind: ReturnType<typeof manifestKind>
+  item: SessionListItem | undefined
+}
+
 /** Live sessions per (realpath'd) working directory, newest first. */
-async function sessionsByCwd(store: Store): Promise<Map<string, { kind: ReturnType<typeof manifestKind>; item: SessionListItem | undefined }[]>> {
+async function sessionsByCwd(store: Store): Promise<Map<string, LinkedSession[]>> {
   const [items, ids] = await Promise.all([store.listSessions(), store.sessionIds()])
   const byId = new Map(items.map((item) => [item.id, item]))
-  const result = new Map<string, { kind: ReturnType<typeof manifestKind>; item: SessionListItem | undefined }[]>()
+  const result = new Map<string, LinkedSession[]>()
   const entries = await Promise.all(
     ids.map(async (id) => {
       const manifest = await store.readManifest(id)
-      return manifest.ok ? { cwd: await realPosix(agentCwd(manifest.manifest)), kind: manifestKind(manifest.manifest), item: byId.get(id) } : null
+      return manifest.ok ? { cwd: await realPosix(agentCwd(manifest.manifest)), id, kind: manifestKind(manifest.manifest), item: byId.get(id) } : null
     }),
   )
   // `listSessions` is newest first; keep that order.
   const order = new Map(items.map((item, index) => [item.id, index]))
   entries
     .filter((e): e is NonNullable<typeof e> => e !== null)
-    .sort((a, b) => (order.get(a.item?.id ?? '') ?? 0) - (order.get(b.item?.id ?? '') ?? 0))
-    .forEach(({ cwd, kind, item }) => result.set(cwd, [...(result.get(cwd) ?? []), { kind, item }]))
+    .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
+    .forEach(({ cwd, ...linked }) => result.set(cwd, [...(result.get(cwd) ?? []), linked]))
   return result
 }
 
-function withSessions(base: WorktreeBase, linked: { kind: ReturnType<typeof manifestKind>; item: SessionListItem | undefined }[]): WorktreeDetail {
+function withSessions(base: WorktreeBase, linked: LinkedSession[]): WorktreeDetail {
   const sessions = { 'code-review': 0, 'pr-review': 0, 'test-run': 0 }
   for (const { kind } of linked) sessions[kind] += 1
   const linkedSessions = linked.flatMap(({ item }) => (item && isListed(item) ? [item] : []))
   const pr = linkedSessions.flatMap((item) => (item.kind === 'test-run' ? [] : item.pr ? [item.pr] : []))[0] ?? null
-  return { ...base, pr, sessions, linkedSessions }
+  return { ...base, pr, sessions, sessionIds: linked.map(({ id }) => id), linkedSessions }
+}
+
+type CheckoutFields = Omit<MainCheckout, 'defaultBranch' | 'onDefaultBranch'> & { mainRepo: string | null }
+
+/**
+ * The git facts of a checkout; a folder git cannot read (not a checkout, or gone) reads as no branch and zero counts.
+ * With `light` the working tree is not diffed (the slow part): the counts come from the newest linked session that has them.
+ */
+async function checkoutFields(found: FoundWorktree, overlayRoot: string, linked: LinkedSession[], light = false): Promise<CheckoutFields> {
+  const sessionIds = linked.map(({ id }) => id)
+  try {
+    // A folder inside some other repository (a test run's plain folder) is not a checkout of its own.
+    const top = await gitTry(found.path, ['rev-parse', '--show-toplevel'])
+    if (top === null || (await realPosix(top.trim())) !== found.path) throw new Error('not the top level of a checkout')
+    const summary = await summarizeWorktree(found, overlayRoot, runningApps, { app: false, stats: !light })
+    const { path: p, name, branch, ticket, baseRef, ahead, behind, uncommitted, mainRepo } = summary
+    const fromSession = light ? linked.flatMap(({ item }) => (item && isListed(item) && 'stats' in item ? [item.stats] : []))[0] : undefined
+    const stats = fromSession ? { files: fromSession.files, additions: fromSession.additions, deletions: fromSession.deletions } : summary.stats
+    return { path: p, name, branch, ticket, baseRef, ahead, behind, stats, uncommitted, sessionIds, mainRepo }
+  } catch {
+    const name = path.posix.basename(found.path) || found.path
+    return { path: found.path, name, branch: null, ticket: null, baseRef: null, ahead: null, behind: null, stats: { files: 0, additions: 0, deletions: 0 }, uncommitted: 0, sessionIds, mainRepo: null }
+  }
 }
 
 /** Re-discovers every worktree of the configured folders with its sessions; computed live, never stored. */
@@ -85,7 +116,28 @@ export async function loadWorktrees(home: string, store: Store): Promise<{ respo
   }
   details.sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path))
   const items: WorktreeSummary[] = details.map(({ linkedSessions: _linked, ...summary }) => summary)
-  return { response: { folders: worktreeFolders, items, errors }, details }
+
+  // Main checkouts: the folders that are one, and the main repository of every listed worktree.
+  const mains = new Map<string, FoundWorktree>(discovery.mainFolders.map((found) => [found.path, found]))
+  for (const detail of details) {
+    if (detail.mainRepo === null) continue
+    const real = await realPosix(detail.mainRepo)
+    if (!mains.has(real)) mains.set(real, { path: real, folder: detail.folder })
+  }
+  const worktreePaths = new Set(details.map((detail) => detail.path))
+  const looseFound: FoundWorktree[] = [...byCwd.keys()].filter((cwd) => !worktreePaths.has(cwd) && !mains.has(cwd)).map((cwd) => ({ path: cwd, folder: '' }))
+  const [mainFields, looseFields] = await Promise.all([
+    mapLimited([...mains.values()], CONCURRENCY, (found) => checkoutFields(found, overlayRoot, byCwd.get(found.path) ?? [])),
+    mapLimited(looseFound, CONCURRENCY, (found) => checkoutFields(found, overlayRoot, byCwd.get(found.path) ?? [], true)),
+  ])
+  const mainCheckouts: MainCheckout[] = mainFields
+    .map(({ mainRepo: _mainRepo, ...fields }) => {
+      const defaultBranch = defaultBranchOf(fields.baseRef)
+      return { ...fields, defaultBranch, onDefaultBranch: defaultBranch === null || fields.branch === defaultBranch }
+    })
+    .sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path))
+  const looseCheckouts: LooseCheckout[] = looseFields.sort((a, b) => a.path.localeCompare(b.path))
+  return { response: { folders: worktreeFolders, items, mainCheckouts, looseCheckouts, errors }, details }
 }
 
 /** One worktree with its sessions. Only that worktree is summarised (the rest are just discovered), so it stays quick with many worktrees. */

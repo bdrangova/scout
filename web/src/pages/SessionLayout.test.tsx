@@ -54,7 +54,7 @@ function renderLayout({ review = reviewResponseFixture(), detail = sessionDetail
     <ThemeProvider defaultTheme="light">
       <MemoryRouter initialEntries={[`/s/${SESSION_ID}/files`]}>
         <Routes>
-          <Route path="/d" element={<p>Sessions list</p>} />
+          <Route path="/" element={<p>Sessions list</p>} />
           <Route path="/s/:id" element={<SessionLayout />}>
             <Route path="files" element={<FilesPage />} />
             <Route path="files/*" element={<FilesPage />} />
@@ -90,6 +90,8 @@ describe('SessionLayout', () => {
 
   beforeEach(() => {
     window.localStorage.clear()
+    // Last used in the File view, so a bare `/files` opens the cards these tests look at.
+    window.localStorage.setItem(`scout:changes-mode:${SESSION_ID}`, 'swipe')
   })
 
   afterEach(() => {
@@ -100,29 +102,27 @@ describe('SessionLayout', () => {
     vi.unstubAllGlobals()
   })
 
-  it('puts the identity, the status and the progress in the rail (roomy) and none of them in the bar', async () => {
-    window.localStorage.setItem('scout:rail-density:files', 'roomy')
+  it('puts the title, the status and the progress in the bar and none of them in the rail', async () => {
     renderLayout()
     const banner = await header()
     const side = await rail()
-    expect(within(side).getByText('0/6')).toBeInTheDocument()
-    expect(within(side).getByText('+2,556')).toBeInTheDocument()
-    expect(within(side).getByLabelText('Repository qbdvision')).toBeInTheDocument()
-    expect(within(side).getByTitle(/^Base branch\. The diff is against the merge-base bbbbbbb/)).toHaveTextContent('origin/main')
-    expect(within(side).getByTitle('bojana-QI-15472-trial-bar')).toBeInTheDocument()
+    expect(within(banner).getByRole('region', { name: 'Review progress' })).toHaveTextContent('0 of 6 reviewed')
+    expect(within(banner).getByRole('button', { name: `${sessionDetailFixture.manifest.title}, session details` })).toBeInTheDocument()
+    expect(within(banner).getByRole('status')).toBeInTheDocument()
     expect(within(banner).getByRole('link', { name: /Evidence/ })).toHaveTextContent('2')
-    expect(within(banner).queryByText('+2,556')).not.toBeInTheDocument()
+    expect(within(side).queryByText('0/6')).not.toBeInTheDocument()
+    expect(within(side).queryByText(sessionDetailFixture.manifest.title)).not.toBeInTheDocument()
+    expect(within(side).queryByText('+2,556')).not.toBeInTheDocument()
   })
 
-  it('shows the title alone on Files by default and remembers the chevron per page group', async () => {
+  it('opens the repository and branches from the title in the bar', async () => {
     renderLayout()
-    const side = await rail()
-    expect(within(side).getByText(sessionDetailFixture.manifest.title)).toBeInTheDocument()
-    expect(within(side).queryByText('+2,556')).not.toBeInTheDocument()
-    fireEvent.click(within(side).getByRole('button', { name: 'Expand session details' }))
-    expect(within(side).getByText('+2,556')).toBeInTheDocument()
-    expect(window.localStorage.getItem('scout:rail-density:files')).toBe('roomy')
-    expect(window.localStorage.getItem('scout:rail-density:other')).toBeNull()
+    const banner = await header()
+    fireEvent.click(within(banner).getByRole('button', { name: `${sessionDetailFixture.manifest.title}, session details` }))
+    expect(await screen.findByText('+2,556')).toBeInTheDocument()
+    expect(screen.getByLabelText('Repository qbdvision')).toBeInTheDocument()
+    expect(screen.getByTitle(/^Base branch\. The diff is against the merge-base bbbbbbb/)).toHaveTextContent('origin/main')
+    expect(screen.getByTitle('bojana-QI-15472-trial-bar')).toBeInTheDocument()
   })
 
   it('archives the session from the overflow menu, offers Undo and goes back to the list', async () => {
@@ -152,15 +152,16 @@ describe('SessionLayout', () => {
       return base(input, init)
     })
     await archiveFromMenu(banner)
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Claude Code is still working on this session'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn't archive the session", { description: 'Claude Code is still working on this session' }))
     expect(screen.queryByText('Sessions list')).not.toBeInTheDocument()
     fireEvent.click(within(banner).getByRole('button', { name: 'More actions' }))
     expect(await screen.findByRole('menuitem', { name: 'Archive session' })).not.toHaveAttribute('aria-disabled', 'true')
   })
 
-  it('opens the grouped shortcut help from the header link and with Ctrl+?', async () => {
+  it('opens the grouped shortcut help with Ctrl+?', async () => {
     renderLayout()
-    fireEvent.click(await screen.findByRole('button', { name: 'Keyboard shortcuts' }))
+    await header()
+    fireEvent.keyDown(window, { key: '?', ctrlKey: true, shiftKey: true })
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Navigation')).toBeInTheDocument()
     expect(within(dialog).getByText('Video')).toBeInTheDocument()
@@ -174,9 +175,10 @@ describe('SessionLayout', () => {
     await header()
     const before = detailGets()
 
+    const specCount = within(await header()).getByRole('link', { name: /^Spec/ }).textContent
     publish({ ...sessionDetailFixture, extras: [...sessionDetailFixture.extras, { path: 'flow.mmd', type: 'mermaid', title: 'Flow' }] })
     events().emit('message', { type: 'session.updated', sessionId: SESSION_ID })
-    await waitFor(() => expect(screen.getByRole('link', { name: /Extras/ })).toHaveTextContent('2'))
+    await waitFor(() => expect(within(screen.getByRole('banner')).getByRole('link', { name: /^Spec/ }).textContent).not.toBe(specCount))
     expect(detailGets()).toBe(before + 1)
 
     events().emit('message', { type: 'session.updated', sessionId: 'other-session' })
@@ -188,10 +190,10 @@ describe('SessionLayout', () => {
   it('on tree.updated refetches the detail, resets a verdict pinned to the old fingerprint, refetches the patch and toasts', async () => {
     const review = reviewFixture({ files: { [P0]: { verdict: 'approved', fingerprint: F0.fingerprint, viewed: true } } })
     const { api, publish, detailGets, events } = renderLayout({ review: reviewResponseFixture(review) })
-    const side = await rail()
+    const progress = within(await header()).getByRole('region', { name: 'Review progress' })
     const card = await screen.findByRole('article', { name: P0 })
     expect(card).toHaveAttribute('data-verdict', 'approved')
-    expect(within(side).getByText('1/6')).toBeInTheDocument()
+    expect(progress).toHaveTextContent('1/6')
     await waitFor(() => expect(api.patchRequests).toHaveLength(1))
     const before = detailGets()
 
@@ -208,7 +210,7 @@ describe('SessionLayout', () => {
     expect(within(card).getByText(/updated since sent/i)).toBeInTheDocument()
     expect(within(card).getByText('changed just now')).toBeInTheDocument()
     expect(within(card).getByRole('button', { name: 'Approve' })).toHaveAttribute('aria-pressed', 'false')
-    expect(within(side).getByText('0/6')).toBeInTheDocument()
+    expect(progress).toHaveTextContent('0 of 6 reviewed')
     // A judged file that changed on disk flips the session to Updated (plain label: no open comments).
     await waitFor(() => expect(api.patchRequests).toHaveLength(2))
     expect(toast.info).toHaveBeenCalledWith('1 file changed on disk', expect.objectContaining({ duration: expect.any(Number) }))
@@ -237,12 +239,12 @@ describe('SessionLayout', () => {
     })
     expect(await screen.findByRole('heading', { level: 1, name: "Couldn't load this session" })).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('repository not found: /Users/bojana/Projects/qbdvision is not a git checkout')
-    // The id is in the bar (with a Sessions link) and in the panel.
+    // The id is in the bar (with a Work link) and in the panel.
     expect(screen.getAllByText(SESSION_ID)).toHaveLength(2)
-    expect(screen.getByRole('banner')).toHaveTextContent('Sessions')
+    expect(screen.getByRole('banner')).toHaveTextContent('Work')
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
     expect(screen.getByRole('main')).toHaveAttribute('aria-labelledby', 'session-error-title')
-    fireEvent.click(screen.getByRole('link', { name: 'Back to sessions' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Back to Work' }))
     expect(await screen.findByText('Sessions list')).toBeInTheDocument()
   })
 
@@ -252,7 +254,7 @@ describe('SessionLayout', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('/Users/bojana/Projects/gone is gone or is no longer a git checkout.')
     expect(screen.queryByText('Loading session…')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Archive' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Archive session' })).toBeInTheDocument()
   })
 
   it('archives a session whose repository is gone and goes back to the list', async () => {
@@ -262,14 +264,14 @@ describe('SessionLayout', () => {
       if (init?.method === 'POST' && urlOf(input).endsWith('/archive')) return json(200, { id: SESSION_ID })
       return base ? base(input, init) : json(404, {})
     })
-    fireEvent.click(await screen.findByRole('button', { name: 'Archive' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Archive session' }))
     await waitFor(() =>
       expect(api.fetchMock).toHaveBeenCalledWith(`/api/sessions/${SESSION_ID}/archive`, expect.objectContaining({ method: 'POST' })),
     )
     expect(await screen.findByText('Sessions list')).toBeInTheDocument()
   })
 
-  it('names an archived session and offers Unarchive instead of a raw not-found', async () => {
+  it('names an archived session and offers Restore instead of a raw not-found', async () => {
     const { api } = renderLayout({ detail: json(404, { error: `session ${SESSION_ID} not found` }) })
     const base = api.fetchMock.getMockImplementation()
     api.fetchMock.mockImplementation(async (input, init) => {
@@ -279,7 +281,7 @@ describe('SessionLayout', () => {
       return base ? base(input, init) : json(404, {})
     })
     expect(await screen.findByRole('heading', { level: 1, name: 'Archived' }, { timeout: 3000 })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Unarchive' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
     await waitFor(() =>
       expect(api.fetchMock).toHaveBeenCalledWith(`/api/sessions/${SESSION_ID}/unarchive`, expect.objectContaining({ method: 'POST' })),
     )

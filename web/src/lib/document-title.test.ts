@@ -1,24 +1,24 @@
 import { renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { sessionDetailFixture, testRunDetailFixture } from '@/test/fixtures'
-import { sessionTabTitle, useDocumentTitle, worktreeTabTitle } from './document-title'
+import { sessionTabTitle, useDocumentTitle, workItemTabTitle } from './document-title'
 
 describe('tab titles', () => {
-  it('names a code review, a test run and a worktree', () => {
+  it('names a development session, a test run, a PR review and a work item', () => {
     const dev = { ...sessionDetailFixture, manifest: { ...sessionDetailFixture.manifest, kind: 'code-review' as const } }
-    expect(sessionTabTitle(dev)).toBe(`scout: dev ${dev.manifest.title}`)
-    expect(sessionTabTitle(testRunDetailFixture)).toBe(`scout: test ${testRunDetailFixture.manifest.title}`)
-    expect(worktreeTabTitle('scout-wt')).toBe('scout: wt scout-wt')
+    expect(sessionTabTitle(dev)).toBe(`scout: development ${dev.manifest.title}`)
+    expect(sessionTabTitle(testRunDetailFixture)).toBe(`scout: test run ${testRunDetailFixture.manifest.title}`)
+    expect(workItemTabTitle('scout-wt')).toBe('scout: work item scout-wt')
   })
 
   it('names a PR review by its number, from the start URL before it is synced', () => {
     const manifest = { ...sessionDetailFixture.manifest, kind: 'pr-review' as const, pr: { url: 'https://github.com/o/r/pull/42' } }
-    expect(sessionTabTitle({ ...sessionDetailFixture, manifest, pr: null, prReview: null })).toBe('scout: pr #42')
+    expect(sessionTabTitle({ ...sessionDetailFixture, manifest, pr: null, prReview: null })).toBe('scout: PR review #42')
   })
 
   it('falls back to the title for a PR review with no known number', () => {
     const manifest = { ...sessionDetailFixture.manifest, kind: 'pr-review' as const, pr: undefined }
-    expect(sessionTabTitle({ ...sessionDetailFixture, manifest, pr: null, prReview: null })).toBe(`scout: pr ${manifest.title}`)
+    expect(sessionTabTitle({ ...sessionDetailFixture, manifest, pr: null, prReview: null })).toBe(`scout: PR review ${manifest.title}`)
   })
 
   it('sets the title while mounted and restores it after', () => {

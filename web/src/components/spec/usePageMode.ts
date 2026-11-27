@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
-import { MODE_PARAM, modeSearch, parsePageMode, type PageMode } from '@/lib/mode'
+import { modeSearch, type PageMode } from '@/lib/mode'
+import { useSessionContext } from '@/lib/session-context'
+import { rememberView, viewOf } from '@/lib/view-memory'
 import { findTarget, SCROLL_MARGIN } from './rail-targets'
 
 /** How long a card opened from the grid is held in view while the cards above it load and grow. */
@@ -32,14 +34,15 @@ function holdInView(path: string): () => void {
 const USER_SCROLL = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const
 
 /**
- * The Spec and Extras pages' `?mode=` (scroll or grid), and what a grid tile does: switch to the
+ * The PR Summary page's `?mode=` (Full, stored as scroll, or Grid; the last choice is remembered), and what a grid tile does: switch to the
  * scroll view and bring that item's card into view (like a Files tile opens its file in the cards).
  */
-export function usePageMode(): { mode: PageMode; openInScroll: (path: string) => void } {
+export function usePageMode(): { mode: PageMode; openInScroll: (path: string) => void; showMode: (next: PageMode) => void } {
+  const { sessionId } = useSessionContext()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const mode = parsePageMode(searchParams.get(MODE_PARAM))
+  const mode: PageMode = viewOf(searchParams, 'summary', sessionId) === 'grid' ? 'grid' : 'scroll'
   const pending = useRef<string | null>(null)
 
   useEffect(() => {
@@ -49,10 +52,16 @@ export function usePageMode(): { mode: PageMode; openInScroll: (path: string) =>
     return holdInView(path)
   }, [mode])
 
-  function openInScroll(path: string) {
-    pending.current = path
-    navigate({ pathname, search: modeSearch(searchParams, 'scroll') })
+  function showMode(next: PageMode) {
+    rememberView('summary', sessionId, next === 'grid' ? 'grid' : 'full')
+    navigate({ pathname, search: modeSearch(searchParams, next) }, { replace: true })
   }
 
-  return { mode, openInScroll }
+  function openInScroll(path: string) {
+    rememberView('summary', sessionId, 'full')
+    pending.current = path
+    navigate({ pathname, search: modeSearch(searchParams, 'scroll') }, { replace: true })
+  }
+
+  return { mode, openInScroll, showMode }
 }

@@ -85,6 +85,42 @@ describe('worktrees', () => {
     await call('PUT', '/api/settings', { worktreeFolders: [folder] })
   })
 
+  it('reports the main checkout: branch right now, uncommitted entries, default branch', async () => {
+    const { body } = await call<WorktreeListResponse>('GET', '/api/worktrees')
+    expect(body.mainCheckouts).toHaveLength(1)
+    expect(body.mainCheckouts[0]).toMatchObject({ path: repo.repo, name: 'repo', branch: 'feature/fixture', baseRef: 'origin/master', defaultBranch: 'master', onDefaultBranch: false, sessionIds: [] })
+    expect(body.mainCheckouts[0]?.uncommitted).toBeGreaterThan(0)
+    // The store's own session works in its own repository, which no worktree folder knows: a loose checkout.
+    expect(body.looseCheckouts).toEqual([expect.objectContaining({ path: store.repo.repo, branch: 'feature/fixture', sessionIds: [FIXTURE_SESSION_ID] })])
+  })
+
+  it('attaches a session to the main checkout it works in, or lists its checkout as loose', async () => {
+    const dir = fixtureSessionDir(store.home, FIXTURE_SESSION_ID)
+    const manifestFile = path.join(dir, 'manifest.json')
+    const original = await fs.readFile(manifestFile, 'utf8')
+    const manifest = JSON.parse(original) as { repo: { path: string } }
+    const point = async (repoPath: string) => {
+      await fs.writeFile(manifestFile, JSON.stringify({ ...manifest, repo: { ...manifest.repo, path: repoPath } }))
+      return (await call<WorktreeListResponse>('GET', '/api/worktrees?fresh=1')).body
+    }
+    try {
+      const onMain = await point(repo.repo)
+      expect(onMain.mainCheckouts[0]?.sessionIds).toEqual([FIXTURE_SESSION_ID])
+      expect(onMain.looseCheckouts).toEqual([])
+      expect(onMain.items.every((item) => item.sessionIds.length === 0)).toBe(true)
+      const plain = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'scout-plain-')))
+      try {
+        const elsewhere = await point(plain)
+        expect(elsewhere.mainCheckouts[0]?.sessionIds).toEqual([])
+        expect(elsewhere.looseCheckouts).toEqual([expect.objectContaining({ path: plain, branch: null, mainRepo: null, uncommitted: 0, sessionIds: [FIXTURE_SESSION_ID] })])
+      } finally {
+        await fs.rm(plain, { recursive: true, force: true })
+      }
+    } finally {
+      await fs.writeFile(manifestFile, original)
+    }
+  })
+
   it('serves a detail and 404s an unknown id', async () => {
     const list = (await call<WorktreeListResponse>('GET', '/api/worktrees')).body
     const id = list.items[0]?.id ?? ''
@@ -111,6 +147,7 @@ describe('worktrees', () => {
     await fs.writeFile(manifestFile, JSON.stringify(manifest))
     const linked = await call<WorktreeDetail>('GET', `/api/worktrees/${idOf('clean')}`)
     expect(linked.body.sessions['code-review']).toBe(1)
+    expect(linked.body.sessionIds).toEqual([FIXTURE_SESSION_ID])
     expect(linked.body.linkedSessions.map((s) => s.id)).toEqual([FIXTURE_SESSION_ID])
     const blocked = await call<ApiError>('DELETE', `/api/worktrees/${idOf('clean')}`)
     expect(blocked).toMatchObject({ status: 409, body: { reason: 'sessions' } })

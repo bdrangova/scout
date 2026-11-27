@@ -4,15 +4,13 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Notice } from '@/components/ui/notice'
 import { Panel, PanelBody, PanelFooter, PanelHeader, PanelTitle } from '@/components/ui/panel'
 import { StatusDot } from '@/components/ui/status-dot'
-import { applyReviewCommand, desktopNewSessionUrl, type ReviewCommand, type SendTarget } from '@/lib/runs'
+import { applyReviewCommand, desktopNewSessionUrl, type SendTarget } from '@/lib/runs'
 import { cn } from '@/lib/utils'
 
 export interface PendingPanelProps {
   sessionId: string
   /** Absolute path of the agent's working directory, for the Claude Desktop deep link in `new` mode. */
   repoPath: string
-  /** The slash command to run; `/scout-apply-review` unless this is a test run. */
-  command?: ReviewCommand
   mode: SendTarget
   /** Submit already put the command on the clipboard. */
   copied?: boolean
@@ -24,10 +22,10 @@ export interface PendingPanelProps {
  * their next message (or `/scout-apply-review` there). `new`: a Desktop deep link opens a fresh session
  * with the command prefilled. The command can always be copied.
  */
-export function PendingPanel({ sessionId, repoPath, command: slash = '/scout-apply-review', mode, copied: autoCopied = false, className }: PendingPanelProps) {
+export function PendingPanel({ sessionId, repoPath, mode, copied: autoCopied = false, className }: PendingPanelProps) {
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
-  const command = applyReviewCommand(sessionId, slash)
+  const command = applyReviewCommand(sessionId)
 
   async function copy() {
     try {
@@ -58,7 +56,7 @@ export function PendingPanel({ sessionId, repoPath, command: slash = '/scout-app
       </PanelBody>
       <PanelFooter className="flex flex-wrap items-center gap-2">
         {mode === 'new' && (
-          <a href={desktopNewSessionUrl(repoPath, sessionId, slash)} className={buttonVariants({ size: 'sm' })}>
+          <a href={desktopNewSessionUrl(repoPath, sessionId)} className={buttonVariants({ size: 'sm' })}>
             <ExternalLinkIcon aria-hidden />
             Open in Claude Desktop
           </a>

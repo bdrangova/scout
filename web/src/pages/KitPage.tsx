@@ -125,13 +125,13 @@ export function KitPage() {
             <Button size="sm" variant="primary">
               <SendIcon /> Send
             </Button>
-            <Button size="icon" aria-label="Settings" title="Settings">
+            <Button size="icon" aria-label="Settings">
               <SettingsIcon />
             </Button>
-            <Button size="icon-sm" aria-label="Archive" title="Archive">
+            <Button size="icon-sm" aria-label="Archive">
               <ArchiveIcon />
             </Button>
-            <Button size="icon-sm" variant="ghost" aria-label="Delete" title="Delete">
+            <Button size="icon-sm" variant="ghost" aria-label="Delete">
               <TrashIcon />
             </Button>
           </Section>

@@ -11,6 +11,8 @@ import { useContent } from '@/lib/useContent'
 export interface ExtraCardProps {
   item: ExtraItem
   sessionId: string
+  /** Opens the comment box from the page's Comment button instead of the folded row. */
+  commentFocusToken?: number
 }
 
 /** A `.mmd` file is a single diagram: render it through the markdown pipeline as a mermaid fence. */
@@ -19,7 +21,7 @@ function wrapMermaid(source: string): string {
 }
 
 /** One file of `extras/`, fetched live; comments are keyed by its path relative to that folder. */
-export function ExtraCard({ item, sessionId }: ExtraCardProps) {
+export function ExtraCard({ item, sessionId, commentFocusToken }: ExtraCardProps) {
   const content = useContent(sessionId, 'extras', item.path)
   const target = useMemo<CommentTarget>(() => ({ kind: 'extra', ref: item.path }), [item.path])
 
@@ -35,7 +37,7 @@ export function ExtraCard({ item, sessionId }: ExtraCardProps) {
         </span>
       }
       content={content}
-      footer={<TargetComments target={target} label={`Comment on ${item.title}`} className="flex flex-col gap-3" />}
+      footer={<TargetComments target={target} label={`Comment on ${item.title}`} focusToken={commentFocusToken} className="flex flex-col gap-3" />}
     >
       {(text) =>
         item.type === 'html' ? (

@@ -1,4 +1,4 @@
-// `scout groups context | set`: the logical groupings of a change for the Blueprint page (review/groups.json), written only here.
+// `scout groups context | set`: the logical groupings of a change for the Changes tab's Diagram view (review/groups.json), written only here.
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { Command } from 'commander'
@@ -149,7 +149,7 @@ export async function setGroups(options: { home: string; repo: string; id?: stri
 }
 
 export function registerGroups(program: Command): void {
-  const groups = program.command('groups').description('Logical groupings of a change for the Blueprint page')
+  const groups = program.command('groups').description('Logical groupings of a change for the Changes tab, Diagram view')
   groups
     .command('context')
     .argument('[id]', 'session id (default: the open session for this branch)')

@@ -8,6 +8,8 @@ import { SpecCardShell } from './SpecCardShell'
 export interface JiraCardProps {
   item: SpecItem
   sessionId: string
+  /** Opens the comment box from the page's Comment button instead of the folded row. */
+  commentFocusToken?: number
   className?: string
 }
 
@@ -18,7 +20,7 @@ function splitJiraTitle(title: string): { key: string | null; rest: string } {
   return { key: match[1] ?? null, rest: match[2] ?? '' }
 }
 
-export function JiraCard({ item, sessionId, className }: JiraCardProps) {
+export function JiraCard({ item, sessionId, commentFocusToken, className }: JiraCardProps) {
   const content = useContent(sessionId, 'spec', item.path)
   const { key, rest } = splitJiraTitle(item.title)
   return (
@@ -28,6 +30,7 @@ export function JiraCard({ item, sessionId, className }: JiraCardProps) {
       icon={ClipboardList}
       item={item}
       className={className}
+      commentFocusToken={commentFocusToken}
       title={
         <>
           {key && <span className="mr-1 font-mono font-bold text-focus">{key}</span>}

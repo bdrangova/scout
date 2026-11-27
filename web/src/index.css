@@ -4,12 +4,46 @@
 @import "@fontsource-variable/space-grotesk";
 @import "@fontsource-variable/geist-mono";
 
+/*
+ * Fallbacks for the two web fonts, sized to match them: Arial scaled to Space Grotesk's width (the same at every weight) and with its ascent and descent, Courier New
+ * (already the width of Geist Mono) with its metrics. Until a font file has arrived (index.html preloads the Latin ones, so normally before the first frame) text is
+ * set in these, and the swap moves nothing. Fonts stay self-hosted: `local()` only reads what the machine already has.
+ */
+@font-face {
+    font-family: 'Space Grotesk Fallback';
+    font-weight: 300 700;
+    src: local('Arial'), local('Liberation Sans'), local('Arimo');
+    size-adjust: 106.8%;
+    ascent-override: 92.1%;
+    descent-override: 27.3%;
+    line-gap-override: 0%;
+}
+@font-face {
+    font-family: 'Geist Mono Fallback';
+    font-weight: 100 900;
+    src: local('Courier New'), local('Liberation Mono'), local('Cousine');
+    size-adjust: 100%;
+    ascent-override: 100.5%;
+    descent-override: 29.5%;
+    line-gap-override: 0%;
+}
+
 /* streamdown ships Tailwind classes in its bundles; scan them so they get generated. */
 @source "../../node_modules/streamdown/dist/*.js";
 @source "../../node_modules/@streamdown/mermaid/dist/*.js";
 @source "../../node_modules/@streamdown/code/dist/*.js";
 
 @custom-variant dark (&:is(.dark *));
+
+/* ===== Motion tokens: the only durations and curve the UI uses (see DESIGN.md "Motion and stability") =====
+   fast: colour, hover, popovers, menus, tooltips, view fades · base: folding sidebars, rail and dock · sheet: sheets and drawers sliding in.
+   One ease-out curve. `prefers-reduced-motion: reduce` turns every transition and animation off (one rule, below). */
+:root {
+    --motion-fast: 120ms;
+    --motion-base: 180ms;
+    --motion-sheet: 240ms;
+    --motion-ease: cubic-bezier(.22, .8, .3, 1);
+}
 
 /* The list pages reserve the scrollbar gutter so the Development and Test runs lists keep the same width whether or not they scroll. */
 html:has([data-page='session-list']) { scrollbar-gutter: stable; }
@@ -149,9 +183,11 @@ html:has([data-page='session-list']) { scrollbar-gutter: stable; }
 
 /* Tailwind utilities for the tokens: bg-paper, text-ink, border-line, shadow-raised, bg-ft, ... */
 @theme inline {
-    --font-sans: 'Space Grotesk Variable', 'Space Grotesk', system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    --default-transition-duration: var(--motion-fast);
+    --default-transition-timing-function: var(--motion-ease);
+    --font-sans: 'Space Grotesk Variable', 'Space Grotesk Fallback', 'Space Grotesk', system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
     --font-heading: var(--font-sans);
-    --font-mono: 'Geist Mono Variable', 'Geist Mono', 'JetBrains Mono', 'SF Mono', Monaco, 'Courier New', monospace;
+    --font-mono: 'Geist Mono Variable', 'Geist Mono Fallback', 'Geist Mono', 'JetBrains Mono', 'SF Mono', Monaco, 'Courier New', monospace;
 
     --color-selected: var(--selected);
     --color-on-selected: var(--on-selected);
@@ -267,7 +303,7 @@ html:has([data-page='session-list']) { scrollbar-gutter: stable; }
 
 /* The hover lift / press of raised controls. */
 @utility press {
-    transition: transform .08s, box-shadow .08s, background-color .12s, color .12s;
+    transition: transform var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease), color var(--motion-fast) var(--motion-ease);
     &:hover {
         transform: translate(-.5px, -.5px);
     }
@@ -335,97 +371,83 @@ html:has([data-page='session-list']) { scrollbar-gutter: stable; }
 }
 
 
-/* The section tabs as one contiguous chevron strip (SectionTabs). Each tab is a line-coloured arrow (`.step-tab`)
-   with the same arrow inset by the border width on top (`.step-tab-in`). Neighbours overlap by exactly the point
-   depth, so a tab's point sits inside the next tab's notch; the next tab's line layer is then the single shared
-   divider (the previous inner fill runs right up to the shared edge). The group (the nav) carries the one outer
-   shadow. Outer corners and the last tip are chamfered for soft edges; internal joins stay crisp.
-   Geometry is in constant px: --k = --pt / (--h / 2) is the edge slope, --d the horizontal width of a --b border
-   measured across the slanted edge. Change them together. */
-.step-tab {
-    --pt: 12px;
-    --h: 34px;
-    --b: 1.5px;
-    --k: .706;
-    --d: 1.84px;
-    --bk: calc(var(--b) * var(--k));
-    position: relative;
-    display: flex;
-    height: var(--h);
-    margin-left: calc(var(--pt) * -1);
-    background: var(--line);
-    clip-path: var(--outer);
-    outline: none;
-    transition: filter .1s;
-    --outer: polygon(
-        0 0, calc(100% - var(--pt)) 0, 100% 50%, calc(100% - var(--pt)) 100%, 0 100%, var(--pt) 50%
-    );
-    --inner: polygon(
-        calc(var(--bk) + var(--d)) 0, calc(100% - var(--pt) + var(--bk)) 0, 100% 50%,
-        calc(100% - var(--pt) + var(--bk)) 100%, calc(var(--bk) + var(--d)) 100%, calc(var(--pt) + var(--d)) 50%
-    );
+/* Motion switches on at the first key or click (`lib/motion.ts` sets `data-motion` on <html>), so a page that has just loaded never fades or slides itself in;
+   only what the reader switches to does. Everything here is a CSS transition or a short keyframe: nothing waits for it, nothing is gated on it finishing. */
+@keyframes scout-fade-in { from { opacity: 0; } }
+@keyframes scout-sheet-in-right { from { opacity: 0; transform: translateX(28px); } }
+@keyframes scout-sheet-in-left { from { opacity: 0; transform: translateX(-28px); } }
+@keyframes scout-fade-out { to { opacity: 0; } }
+@keyframes scout-sheet-out-right { to { opacity: 0; transform: translateX(28px); } }
+@keyframes scout-sheet-out-left { to { opacity: 0; transform: translateX(-28px); } }
+
+/* A view that has just been switched to (a tab, Grid / Full, the next card): opacity only, no sliding. Keyed remounts retrigger it. */
+@utility view-fade {
+    html[data-motion] & {
+        animation: scout-fade-in var(--motion-fast) var(--motion-ease) backwards;
+    }
 }
-.step-tab:hover {
-    filter: brightness(1.05);
+/* A panel that comes in from the right / left edge (Send, Run details, the rail drawer): slides and fades. */
+@utility sheet-in-right {
+    html[data-motion] & {
+        animation: scout-sheet-in-right var(--motion-sheet) var(--motion-ease) backwards;
+    }
 }
-.step-tab-in {
-    display: flex;
-    align-items: center;
-    flex: 1;
-    margin: var(--b) 0;
-    padding: 0 14px 0 calc(var(--pt) + 10px);
-    clip-path: var(--inner);
+@utility sheet-in-left {
+    html[data-motion] & {
+        animation: scout-sheet-in-left var(--motion-sheet) var(--motion-ease) backwards;
+    }
 }
-.step-tab-c {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    border-radius: 3px;
+/* The same panels going away: the reverse of the entrance, on the same tokens. The panel stays mounted (and inert) for `--motion-sheet` while it plays (`useExitDelay`); never under reduced motion. */
+@utility sheet-out-right {
+    html[data-motion] & {
+        animation: scout-sheet-out-right var(--motion-sheet) var(--motion-ease) forwards;
+    }
 }
-/* The ring lives on the content (the arrow's clip-path would cut an outline on the link itself). */
-.step-tab:focus-visible .step-tab-c {
-    outline: 2px solid currentColor;
-    outline-offset: 3px;
+@utility sheet-out-left {
+    html[data-motion] & {
+        animation: scout-sheet-out-left var(--motion-sheet) var(--motion-ease) forwards;
+    }
 }
-.step-tab:first-child {
-    margin-left: 0;
-    /* 10px outer / 8.5px inner quarter-circle corners, matching the Button radius */
-    --outer: polygon(
-        10px 0, calc(100% - var(--pt)) 0, 100% 50%, calc(100% - var(--pt)) 100%, 10px 100%,
-        6.17px calc(100% - .76px), 2.93px calc(100% - 2.93px), .76px calc(100% - 6.17px), 0 calc(100% - 10px),
-        0 10px, .76px 6.17px, 2.93px 2.93px, 6.17px .76px
-    );
-    --inner: polygon(
-        10px 0, calc(100% - var(--pt) + var(--bk)) 0, 100% 50%, calc(100% - var(--pt) + var(--bk)) 100%, 10px 100%,
-        6.73px calc(100% - .65px), 3.99px calc(100% - 2.49px), 2.15px calc(100% - 5.24px), 1.5px calc(100% - 8.5px),
-        1.5px 8.5px, 2.15px 5.24px, 3.99px 2.49px, 6.73px .65px
-    );
+@utility scrim-out {
+    html[data-motion] & {
+        animation: scout-fade-out var(--motion-sheet) var(--motion-ease) forwards;
+    }
 }
-.step-tab:first-child .step-tab-in {
-    padding-left: 13px;
+/* The dimming behind a drawer or modal sheet. */
+@utility scrim-in {
+    html[data-motion] & {
+        animation: scout-fade-in var(--motion-sheet) var(--motion-ease) backwards;
+    }
 }
-/* Phone width: tighter steps so the icon-only bar fits beside the toggle and the menu. */
-@media (max-width: 520px) {
-    .step-tab-in { padding: 0 8px 0 calc(var(--pt) + 4px); }
-    .step-tab:first-child .step-tab-in { padding-left: 9px; }
+/* Popovers, menus and tooltips (Base UI sets data-starting-style / data-ending-style around mounting): fade and rise 3px away from the trigger's side. */
+@utility motion-pop {
+    transition: opacity var(--motion-fast) var(--motion-ease), translate var(--motion-fast) var(--motion-ease);
+    &[data-starting-style], &[data-ending-style] { opacity: 0; translate: 0 3px; }
+    &[data-side='bottom'][data-starting-style], &[data-side='bottom'][data-ending-style] { translate: 0 -3px; }
+    &[data-side='left'][data-starting-style], &[data-side='left'][data-ending-style] { translate: 3px 0; }
+    &[data-side='right'][data-starting-style], &[data-side='right'][data-ending-style] { translate: -3px 0; }
 }
-.step-tab:last-child {
-    --outer: polygon(
-        0 0, calc(100% - var(--pt) - 1.5px) 0, calc(100% - var(--pt) + 1.4px) 2px,
-        calc(100% - 3.26px) calc(50% - 4.6px), calc(100% - 2.17px) calc(50% - 2.4px), calc(100% - 1.8px) 50%,
-        calc(100% - 2.17px) calc(50% + 2.4px), calc(100% - 3.26px) calc(50% + 4.6px),
-        calc(100% - var(--pt) + 1.4px) calc(100% - 2px), calc(100% - var(--pt) - 1.5px) 100%,
-        0 100%, var(--pt) 50%
-    );
-    --inner: polygon(
-        calc(var(--bk) + var(--d)) 0, calc(100% - var(--pt) + var(--bk) - var(--d) - 1.5px) 0,
-        calc(100% - var(--pt) + var(--bk) - var(--d) + 1.4px) 2px,
-        calc(100% - 4.48px) calc(50% - 3.73px), calc(100% - 3.6px) calc(50% - 1.95px), calc(100% - 3.3px) 50%,
-        calc(100% - 3.6px) calc(50% + 1.95px), calc(100% - 4.48px) calc(50% + 3.73px),
-        calc(100% - var(--pt) + var(--bk) - var(--d) + 1.4px) calc(100% - 2px),
-        calc(100% - var(--pt) + var(--bk) - var(--d) - 1.5px) 100%,
-        calc(var(--bk) + var(--d)) 100%, calc(var(--pt) + var(--d)) 50%
-    );
+/* Dialogs: fade and a slight scale (their centring uses `translate`, so `scale` does not fight it). */
+@utility motion-dialog {
+    transition: opacity var(--motion-fast) var(--motion-ease), scale var(--motion-fast) var(--motion-ease);
+    &[data-starting-style], &[data-ending-style] { opacity: 0; scale: .98; }
+}
+@utility motion-scrim {
+    transition: opacity var(--motion-fast) var(--motion-ease);
+    &[data-starting-style], &[data-ending-style] { opacity: 0; }
+}
+/* A list that stays in place while the scrollbar comes and goes: reserve its gutter. */
+@utility scroll-stable {
+    scrollbar-gutter: stable;
+}
+
+@layer base {
+    /* Hover, selected and focus colours ease in on every control (zero specificity: a `transition-*` class on the element still wins). */
+    :where(a, button, summary, [role='treeitem'], [role='option'], [role='tab'], [role='link'], [role='menuitem'], [role='menuitemcheckbox']) {
+        transition-property: color, background-color, border-color, opacity, box-shadow;
+        transition-duration: var(--motion-fast);
+        transition-timing-function: var(--motion-ease);
+    }
 }
 
 /* U16: no hover lift / press / slide for people who asked for less motion (also covers third-party transitions). */
@@ -459,6 +481,12 @@ html:has([data-page='session-list']) { scrollbar-gutter: stable; }
     }
 }
 
+/* Tailwind's `outline-none` also sets the outline style to none, which silently hides every `focus-visible:outline-*` ring on the same element (edge handles,
+   sidebar links, tiles). Keeping the style variable solid while focused lets those rings show; elements that really want none keep their own `outline-style: none`. */
+:focus-visible {
+    --tw-outline-style: solid;
+}
+
 /* The sticky session shell is the 52px bar alone (SessionBar never wraps); the rail and the Files column offset by --shell-h. */
 :root { --header-control-h: 34px; --header-control-r: 10px; }
 :root { --shell-h: 52px; }
@@ -470,3 +498,5 @@ main { scroll-margin-top: var(--shell-h); }
 
 /* While the rail is being dragged wider or narrower: keep the resize cursor and stop text selection everywhere. */
 body.rail-resizing { cursor: col-resize; user-select: none; }
+/* No width animation while the rail is dragged. */
+body.rail-resizing [data-slot='rail-wrap'], body.rail-resizing [data-slot='dock-wrap'] { transition: none; }

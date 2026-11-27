@@ -14,7 +14,7 @@ export interface SendTargetMenuProps {
 
 const TARGETS = Object.keys(SEND_TARGET_LABELS) as SendTarget[]
 
-/** The caret half of the Submit split button: picks the session the feedback is sent to. */
+/** The caret half of the Send split button: picks the session the feedback is sent to. */
 export function SendTargetMenu({ value, onChange, canContinue, disabled = false }: SendTargetMenuProps) {
   return (
     <Menu>
@@ -25,7 +25,6 @@ export function SendTargetMenu({ value, onChange, canContinue, disabled = false 
             variant="primary"
             size="icon"
             aria-label="Send options"
-            title="Send options"
             className="rounded-l-none border-l-fine border-l-fill-line"
           />
         }
@@ -34,7 +33,7 @@ export function SendTargetMenu({ value, onChange, canContinue, disabled = false 
       </MenuTrigger>
       <MenuContent side="top" align="end" className="min-w-72">
         <MenuPrimitive.RadioGroup value={value} onValueChange={(next: SendTarget) => onChange(next)}>
-          <MenuLabel>Submit to</MenuLabel>
+          <MenuLabel>Send to</MenuLabel>
           {TARGETS.map((target) => (
             <MenuPrimitive.RadioItem
               key={target}

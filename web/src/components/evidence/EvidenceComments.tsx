@@ -8,13 +8,18 @@ import { draftKey } from '@/lib/comment-drafts'
 import { formatDuration } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useReview } from '@/state/review-context'
+import { Hint } from '@/components/ui/hint'
 
 export interface EvidenceCommentsProps {
   target: CommentTarget
   /** File name for the box label: `Comment on upgrade-flow.webm`. */
   name: string
   comments: CommentWithStatus[]
+  /** Bumped by the Comment button and `C`: moves focus into the composer. */
   focusToken: number
+  /** The composer is shown only while open (the toolbar's Comment button opens it); the list shows whenever there are comments. */
+  composerOpen: boolean
+  onCloseComposer: () => void
   /** Set by "Comment at 0:42"; the next comment carries it as `timestampSec`. */
   pendingTimestamp: number | null
   onClearTimestamp: () => void
@@ -32,12 +37,14 @@ function rowId(row: Element): string | null {
   return match?.[1] ?? null
 }
 
-/** The comments column of an evidence card: open comments, the resolved toggle, and the box. */
+/** The comments of one evidence item: the list (open and resolved) and, while open, the composer. */
 export function EvidenceComments({
   target,
   name,
   comments,
   focusToken,
+  composerOpen,
+  onCloseComposer,
   pendingTimestamp,
   onClearTimestamp,
   onSeek,
@@ -92,30 +99,37 @@ export function EvidenceComments({
         {pendingTimestamp !== null && (
           <Tag tone="info" mono pill className="w-fit gap-1.5 pr-1">
             attached to {formatDuration(pendingTimestamp)}
-            <button
-              type="button"
-              aria-label="Detach timestamp"
-              title="Detach timestamp"
-              onClick={onClearTimestamp}
-              className="inline-flex size-4 items-center justify-center rounded-full hover:bg-hover"
-            >
-              <X aria-hidden />
-            </button>
+            <Hint label="Detach timestamp">
+              <button
+                type="button"
+                aria-label="Detach timestamp"
+                onClick={onClearTimestamp}
+                className="inline-flex size-4 items-center justify-center rounded-full hover:bg-hover"
+              >
+                <X aria-hidden />
+              </button>
+            </Hint>
           </Tag>
         )}
-        <CommentBox
-          label={`Comment on ${name}`}
-          pendingReject={false}
-          collapsible
-          focusToken={focusToken}
-          draft={draftFor(key)}
-          onDraftChange={(text) => setDraft(key, text)}
-          onSubmit={(body) => {
-            dispatch({ type: 'ADD_COMMENT', target, body, timestampSec: pendingTimestamp })
-            onClearTimestamp()
-          }}
-          onCancelReject={onClearTimestamp}
-        />
+        {composerOpen && (
+          <CommentBox
+            label={`Comment on ${name}`}
+            pendingReject={false}
+            focusToken={focusToken}
+            draft={draftFor(key)}
+            onDraftChange={(text) => setDraft(key, text)}
+            onCancel={() => {
+              onClearTimestamp()
+              onCloseComposer()
+            }}
+            onSubmit={(body) => {
+              dispatch({ type: 'ADD_COMMENT', target, body, timestampSec: pendingTimestamp })
+              onClearTimestamp()
+              onCloseComposer()
+            }}
+            onCancelReject={onClearTimestamp}
+          />
+        )}
       </div>
     </div>
   )

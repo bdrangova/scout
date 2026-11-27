@@ -1,5 +1,6 @@
 import type { TreeFile, Verdict } from '@scout/shared'
 import { MessageSquareIcon } from 'lucide-react'
+import { NoteCount } from '@/components/journal/NoteCount'
 import { PrCount } from '@/components/prcomments/PrCount'
 import { Tag } from '@/components/ui/tag'
 import type { PrFileCounts } from '@/lib/pr-threads'
@@ -13,11 +14,13 @@ export interface FileTileFooterProps {
   openComments: number
   updated: boolean
   prComments?: PrFileCounts
+  /** Live agent notes on the file; nothing shown at 0. */
+  notes?: number
   reviewable: boolean
 }
 
 /** The review word ("Unreviewed", "Viewed", "Approved", …) and the file's chips (Collapsed, Binary, Updated, Renamed). */
-export function FileTileFooter({ file, verdict, viewed, openComments, updated, prComments, reviewable }: FileTileFooterProps) {
+export function FileTileFooter({ file, verdict, viewed, openComments, updated, prComments, notes = 0, reviewable }: FileTileFooterProps) {
   const kind = verdictKind(verdict, openComments)
   const renamedFrom = file.oldPath !== null && file.oldPath !== file.path ? file.oldPath : null
   return (
@@ -33,6 +36,7 @@ export function FileTileFooter({ file, verdict, viewed, openComments, updated, p
         </span>
       )}
       {prComments && <PrCount counts={prComments} />}
+      <NoteCount count={notes} />
       <span className="ml-auto flex flex-wrap items-center gap-1 empty:hidden">
         {updated && (
           <Tag size="sm" tone="warn" title="Changed on disk since you reviewed it">

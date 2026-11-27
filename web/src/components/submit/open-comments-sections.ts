@@ -1,9 +1,10 @@
 import { effectiveVerdict, type CommentWithStatus, type CodeReviewDetail, type Review, type TestRunDetail } from '@scout/shared'
 import { encodePath, splitPath } from '@/lib/paths'
+import { documentSearch } from '@/lib/spec-docs'
 import type { PrThread } from '@/lib/pr-threads'
 import { fileChip, formatVerdictSummary, verdictSummary, type FileChip } from './verdict-summary'
 
-export type SectionKey = 'overall' | 'files' | 'evidence' | 'spec' | 'extras' | 'scenarios' | 'bugs' | 'logs'
+export type SectionKey = 'overall' | 'files' | 'evidence' | 'spec' | 'scenarios' | 'bugs' | 'logs'
 
 /** The live tree and the artifact lists, for labels, verdict chips and links. */
 export type CodeReviewSectionDetail = Pick<CodeReviewDetail, 'tree' | 'evidence' | 'extras' | 'spec' | 'prReview'> & { kind?: 'code-review' | 'pr-review' }
@@ -141,7 +142,7 @@ function testRunSections(comments: CommentWithStatus[], review: Review, detail: 
   const bugs = [...byTarget(comments, 'bug')].map(([slug, list]): TargetGroup => ({
     key: slug,
     label: detail.index.bugs?.find((bug) => bug.slug === slug)?.title ?? slug,
-    to: '../gaps',
+    to: `../gaps?item=${encodeURIComponent(`bug:${slug}`)}`,
     chip: null,
     comments: list,
     prThreads: [],
@@ -149,7 +150,7 @@ function testRunSections(comments: CommentWithStatus[], review: Review, detail: 
   const logs = [...byTarget(comments, 'log')].map(([ref, list]): TargetGroup => ({
     key: ref,
     label: detail.index.logs?.find((log) => log.path === ref)?.label ?? ref,
-    to: '../logs',
+    to: `../logs?item=${encodeURIComponent(ref)}`,
     chip: null,
     comments: list,
     prThreads: [],
@@ -167,7 +168,7 @@ function testRunSections(comments: CommentWithStatus[], review: Review, detail: 
 /**
  * The comments grouped by section and target: Overall (resolved ones only, the open one is edited
  * in the feedback box, plus the PR comments that name no file), Files (with the verdict chip and the one-line
- * summary; PR threads join their file's group), Evidence, Spec, Extras. `prThreads` are what is visible.
+ * summary; PR threads join their file's group), Evidence, Spec (the spec sources, then the files of `extras/`: one list of documents). `prThreads` are what is visible.
  */
 export function commentSections(comments: CommentWithStatus[], review: Review, detail: SectionDetail, prThreads: readonly PrThread[] = []): Section[] {
   if (isTestRunSection(detail)) return testRunSections(comments, review, detail)
@@ -182,7 +183,7 @@ export function commentSections(comments: CommentWithStatus[], review: Review, d
   const spec = [...byTarget(comments, 'spec')].map(([path, list]): TargetGroup => ({
     key: path,
     label: detail.spec.find((item) => item.path === path)?.title ?? path,
-    to: '../spec',
+    to: `../spec${documentSearch(`spec:${path}`)}`,
     chip: null,
     comments: list,
     prThreads: [],
@@ -190,7 +191,7 @@ export function commentSections(comments: CommentWithStatus[], review: Review, d
   const extras = [...byTarget(comments, 'extra')].map(([path, list]): TargetGroup => ({
     key: path,
     label: detail.extras.find((item) => item.path === path)?.title ?? path,
-    to: '../extras',
+    to: `../spec${documentSearch(`extra:${path}`)}`,
     chip: null,
     comments: list,
     prThreads: [],
@@ -200,8 +201,7 @@ export function commentSections(comments: CommentWithStatus[], review: Review, d
     { key: 'overall', heading: 'Overall', summary: null, groups: overallGroups(comments, prThreads) },
     { key: 'files', heading: 'Files', summary: formatVerdictSummary(verdictSummary(review, detail.tree)), groups: fileGroups(comments, prThreads, review, detail) },
     { key: 'evidence', heading: 'Evidence', summary: null, groups: evidence },
-    { key: 'spec', heading: 'Spec', summary: null, groups: spec },
-    { key: 'extras', heading: 'Extras', summary: null, groups: extras },
+    { key: 'spec', heading: 'Spec', summary: null, groups: [...spec, ...extras] },
   ]
   return sections.filter((section) => section.groups.length > 0)
 }

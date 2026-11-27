@@ -31,7 +31,7 @@ interface State {
 
 const OFF: State = { active: false, selected: new Set() }
 
-/** Select mode and the picked files of the Blueprint page; they live above the diagram so they survive moving between diagrams. */
+/** Select mode and the picked files of the Diagram view; they live above the diagram so they survive moving between diagrams. */
 export function useSelection(): Selection {
   const [state, setState] = useState<State>(OFF)
   const enter = useCallback((files: readonly string[] = []) => setState((current) => ({ active: true, selected: new Set([...current.selected, ...files]) })), [])

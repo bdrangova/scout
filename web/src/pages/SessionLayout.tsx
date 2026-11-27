@@ -1,10 +1,10 @@
 import { useMemo } from 'react'
 import { Navigate, useParams } from 'react-router'
+import { SessionLoading } from '@/components/layout/SessionLoading'
 import { SessionError } from '@/components/layout/SessionError'
 import { SessionErrorBar } from '@/components/layout/SessionErrorBar'
 import { ShellConfigProvider } from '@/components/layout/ShellConfigProvider'
 import { SessionShell } from '@/components/layout/SessionShell'
-import { StatusDot } from '@/components/ui/status-dot'
 import { isTestRunDetail } from '@/lib/detail-kind'
 import { sessionTabTitle, useDocumentTitle } from '@/lib/document-title'
 import { useSessionDetail } from '@/lib/hooks'
@@ -12,6 +12,7 @@ import { SessionContext, type SessionContextValue } from '@/lib/session-context'
 import { PrReviewProvider } from '@/components/prreview/PrReviewProvider'
 import { JournalProvider } from '@/state/JournalProvider'
 import { PrCommentsProvider } from '@/state/PrCommentsProvider'
+import { LinkedRunsProvider } from '@/state/LinkedRunsProvider'
 import { ReviewProvider } from '@/state/ReviewProvider'
 
 export function SessionLayout() {
@@ -23,7 +24,7 @@ export function SessionLayout() {
   )
   useDocumentTitle(detail ? sessionTabTitle(detail) : null)
 
-  if (!id) return <Navigate to="/d" replace />
+  if (!id) return <Navigate to="/" replace />
 
   if (error) {
     return (
@@ -34,27 +35,24 @@ export function SessionLayout() {
     )
   }
 
-  if (!value) {
-    return (
-      <main className="flex items-center justify-center gap-2.5 px-6 py-24 text-sm font-semibold text-ink-muted" aria-busy="true">
-        <StatusDot tone="info" pulse label="" />
-        Loading session…
-      </main>
-    )
-  }
+  if (!value) return <SessionLoading label="Loading session…" />
 
   // A test run opened under /s: hand it to its own routes.
   if (isTestRunDetail(value.detail)) return <Navigate to={`/t/${encodeURIComponent(id)}`} replace />
 
+  const shell = (
+    <PrReviewProvider detail={value.detail}>
+      <SessionShell />
+    </PrReviewProvider>
+  )
   return (
     <SessionContext.Provider value={value}>
       <ShellConfigProvider kind={value.detail.manifest.kind === 'pr-review' ? 'pr-review' : 'code-review'}>
         <ReviewProvider>
           <PrCommentsProvider sessionId={id}>
             <JournalProvider sessionId={id}>
-              <PrReviewProvider detail={value.detail}>
-                <SessionShell />
-              </PrReviewProvider>
+              {/* A development session shows the test runs of its work in Evidence; a PR review has none. */}
+              {value.detail.manifest.kind === 'pr-review' ? shell : <LinkedRunsProvider sessionId={id}>{shell}</LinkedRunsProvider>}
             </JournalProvider>
           </PrCommentsProvider>
         </ReviewProvider>

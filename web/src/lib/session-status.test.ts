@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { sessionSummary } from '@/test/fixtures'
-import { STATUS_FILTERS, countByFilter, statusFilterOf, statusPill } from './session-status'
+import { statusPill } from './session-status'
 
 const progress = { reviewed: 3, total: 3 }
 
 describe('statusPill', () => {
-  it('says "Ready to submit" and "Approved" in their tones', () => {
-    expect(statusPill({ status: 'ready', progress, openComments: 0 })).toEqual({ label: 'Ready to submit', dot: 'ok' })
+  it('says "Ready to send" and "Approved" in their tones', () => {
+    expect(statusPill({ status: 'ready', progress, openComments: 0 })).toEqual({ label: 'Ready to send', dot: 'ok' })
     expect(statusPill({ status: 'approved', progress, openComments: 0 }).label).toBe('Approved')
+  })
+
+  it('says "Ready to copy" in a PR review and "Ready to send" in a development session or a test run', () => {
+    expect(statusPill({ status: 'ready', progress, openComments: 0, kind: 'pr-review' }).label).toBe('Ready to copy')
+    expect(statusPill({ status: 'ready', progress, openComments: 0, kind: 'code-review' }).label).toBe('Ready to send')
+    expect(statusPill({ status: 'ready', progress, openComments: 0, kind: 'test-run' }).label).toBe('Ready to send')
   })
 
   it('says "Nothing to review" for a session without files', () => {
@@ -30,25 +35,5 @@ describe('"Changes sent" wording', () => {
   it('does not call a sent Approve "Changes sent · Approve" when files are no longer all approved', () => {
     const lastSend = { at: '2026-10-01T10:00:00.000Z', decision: 'approve' as const }
     expect(statusPill({ status: 'sent', progress, openComments: 0, lastSend }).label).toBe('Changes sent · Approve, not all files approved')
-  })
-
-  it('counts a session whose files are all reviewed but nothing is sent under Ready, not Approved', () => {
-    expect(STATUS_FILTERS.map((f) => f.label)).toEqual(['All', 'Awaiting review', 'In progress', 'Ready to submit', 'Changes sent', 'Updated since sent', 'Approved', 'Archived'])
-  })
-})
-
-describe('statusFilterOf', () => {
-  it('gives Ready to submit its own filter', () => {
-    expect(statusFilterOf('ready')).toBe('ready')
-    expect(statusFilterOf('sent')).toBe('sent')
-  })
-})
-
-describe('countByFilter', () => {
-  it('files a sent session under Changes sent and an unsent finished one under Ready', () => {
-    const sent = { at: '2026-10-01T10:00:00.000Z', decision: 'request-changes' as const }
-    const item = sessionSummary({ id: 'a', title: 'a', status: 'sent', progress, lastSend: sent })
-    expect(countByFilter([item]).sent).toBe(1)
-    expect(countByFilter([sessionSummary({ id: 'b', title: 'b', status: 'ready', progress })]).ready).toBe(1)
   })
 })

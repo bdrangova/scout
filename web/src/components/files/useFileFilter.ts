@@ -16,7 +16,7 @@ export const FILE_FILTERS: readonly { id: FileFilter; label: string }[] = [
   { id: 'rejected', label: 'Rejected' },
 ]
 
-/** `?show=` on the Files page: the verdict filter, shared by Swipe, Scroll, Grid and the file tree. */
+/** `?show=` on the Files page: the verdict filter, shared by Swipe, Grid and the file tree. */
 export const SHOW_PARAM = 'show'
 
 function parseFilter(value: string | null): FileFilter {

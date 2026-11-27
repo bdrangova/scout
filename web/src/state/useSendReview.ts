@@ -8,7 +8,6 @@ import {
   DECISION_LABELS,
   SEND_TARGET_LABELS,
   applyReviewCommand,
-  type ReviewCommand,
   describeApiError,
   desktopNewSessionUrl,
   sendReview,
@@ -30,9 +29,8 @@ export interface PendingState {
 }
 
 export interface SendReviewState {
-  /** The directory the agent works in (the repo, or a test run's checkout) and the slash command it is given. */
+  /** The directory the agent works in (the repo, or a test run's checkout). */
   cwd: string
-  command: ReviewCommand
   origin: SessionOrigin
   /** Whether "Current session" is a possible target (a Desktop session needs a recorded id). */
   canContinue: boolean
@@ -55,7 +53,7 @@ function describeSend(input: {
   decision: Decision
   target: SendTarget
   notReviewed: number
-  /** Test runs word the decision as Accept / Changes requested and count scenarios, not files. */
+  /** Test runs word the decision like a code review and count scenarios, not files. */
   testRun: boolean
 }): string {
   const items: string[] = []
@@ -64,30 +62,24 @@ function describeSend(input: {
   }
   if (input.queued.instructions > 0) items.push(pluralize(input.queued.instructions, 'PR instruction'))
   if (input.queued.replies > 0) items.push(pluralize(input.queued.replies, 'PR reply', 'PR replies'))
-  if (input.decision !== 'undecided') items.push(input.testRun ? TEST_RUN_DECISION_LABELS[input.decision] : DECISION_LABELS[input.decision])
+  if (input.decision !== 'undecided') items.push(DECISION_LABELS[input.decision])
   const parts = [`Send ${items.join(' + ')} to the ${SEND_TARGET_LABELS[input.target].toLowerCase()}`]
   if (input.notReviewed > 0) parts.push(`${pluralize(input.notReviewed, input.testRun ? 'scenario' : 'file')} not reviewed`)
   return parts.join(' · ')
 }
 
-const TEST_RUN_DECISION_LABELS: Record<Exclude<Decision, 'undecided'>, string> = {
-  approve: 'Accept',
-  'request-changes': 'Changes requested',
-  reject: DECISION_LABELS.reject,
-}
-
 type ParamsPatch = (next: URLSearchParams) => void
 
 /**
- * The send flow of the Submit page: the target choice, the send call and the URL state
- * (`?pending=`/`?target=` after a send) that survives a review reload.
+ * The send flow of the Submit page and of the Send sheet: the target choice, the send call and the URL state
+ * (`?pending=`/`?target=` after a send) that survives a review reload. `open` is whether the screen showing it is open (always, on the Submit page):
+ * the decision the verdicts point to is pre-selected, and the target chosen again, once per opening.
  */
-export function useSendReview(): SendReviewState {
+export function useSendReview(open = true): SendReviewState {
   const { sessionId, detail, reload: reloadDetail } = useSessionContext()
   const testRun = detail.kind === 'test-run'
-  // The agent works in the repo (code review) or the checkout (test run); sent feedback is applied with that kind's command.
+  // The agent works in the repo (code review) or the checkout (test run); sent feedback is applied with `/scout-apply-review`.
   const cwd = detail.kind === 'test-run' ? detail.manifest.run.repo : detail.manifest.repo.path
-  const command: ReviewCommand = testRun ? '/scout-apply-test-review' : '/scout-apply-review'
   const { state, items, comments, dispatch, flushSave, reload: reloadReview } = useReview()
   const { queued, flushReplies } = usePrComments()
   const decision = state.review.overall.decision
@@ -99,8 +91,14 @@ export function useSendReview(): SendReviewState {
   const origin = sessionOrigin(agent)
   // A Desktop session without a recorded id has nothing to pick the feedback up.
   const canContinue = origin !== 'desktop' || agent.sessionId !== null
-  // Reset on every visit on purpose: the choice is per send, not a preference.
-  const [target, setTarget] = useState<SendTarget>(canContinue ? 'current' : 'new')
+  // Reset on every opening on purpose: the choice is per send, not a preference.
+  const defaultTarget: SendTarget = canContinue ? 'current' : 'new'
+  const [target, setTarget] = useState<SendTarget>(defaultTarget)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (wasOpen !== open) {
+    setWasOpen(open)
+    if (!open) setTarget(defaultTarget)
+  }
 
   const [copied, setCopied] = useState(false)
   const pending = useMemo<PendingState | null>(
@@ -116,15 +114,19 @@ export function useSendReview(): SendReviewState {
     items.length === 0 && !draftsOnly ? (testRun ? 'No scenarios to review' : 'Nothing to review') : decision === 'undecided' && !draftsOnly ? 'Pick a decision first' : null
   const sendSummary = decision === 'undecided' && !draftsOnly ? null : describeSend({ openComments, queued, decision, target, notReviewed: files.notReviewed, testRun })
 
-  // Pre-select the decision the verdicts point to, once per visit; the reviewer can change it.
+  // Pre-select the decision the verdicts point to, once per opening; the reviewer can change it.
   const preselected = useRef(false)
   useEffect(() => {
+    if (!open) {
+      preselected.current = false
+      return
+    }
     if (preselected.current) return
     preselected.current = true
     if (decision !== 'undecided' || state.review.overall.cleared) return
     const suggestion = testRun ? suggestTestRunDecision(files, openComments) : suggestDecision(files)
     if (suggestion !== 'undecided') dispatch({ type: 'SET_DECISION', decision: suggestion })
-  }, [decision, state.review.overall.cleared, files, dispatch, testRun, openComments])
+  }, [open, decision, state.review.overall.cleared, files, dispatch, testRun, openComments])
 
   const patchParams = useCallback(
     (patch: ParamsPatch) => {
@@ -145,7 +147,7 @@ export function useSendReview(): SendReviewState {
     setSendError(null)
     setCopied(false)
     // Copied right away, while the click still counts as a user gesture; harmless if the send then fails.
-    const copying = navigator.clipboard.writeText(applyReviewCommand(sessionId, command)).then(
+    const copying = navigator.clipboard.writeText(applyReviewCommand(sessionId)).then(
       () => true,
       () => false,
     )
@@ -165,7 +167,7 @@ export function useSendReview(): SendReviewState {
       setCopied(await copying)
       if (origin === 'desktop' && target === 'new') {
         // May be blocked after the await; the pending panel repeats the link.
-        window.location.assign(desktopNewSessionUrl(cwd, sessionId, command))
+        window.location.assign(desktopNewSessionUrl(cwd, sessionId))
       }
       reloadReview()
       reloadDetail()
@@ -174,11 +176,10 @@ export function useSendReview(): SendReviewState {
     } finally {
       setSending(false)
     }
-  }, [target, origin, sessionId, decision, flushSave, flushReplies, patchParams, cwd, command, reloadReview, reloadDetail])
+  }, [target, origin, sessionId, decision, flushSave, flushReplies, patchParams, cwd, reloadReview, reloadDetail])
 
   return {
     cwd,
-    command,
     origin,
     canContinue,
     target,

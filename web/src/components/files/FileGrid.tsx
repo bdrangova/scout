@@ -1,5 +1,6 @@
 import { fileIsUpdated, type TreeFile } from '@scout/shared'
 import { useEffect, useRef } from 'react'
+import { useFileNoteCounts } from '@/lib/useFileNoteCounts'
 import { usePrComments } from '@/state/pr-comments-context'
 import { useReview } from '@/state/review-context'
 import { useVerdictAction } from '@/components/diff/useVerdictAction'
@@ -29,6 +30,7 @@ export function FileGrid({ files, reviewFiles = files, currentPath, onOpen, onAp
   const { fileReview } = useReview()
   const sendVerdict = useVerdictAction()
   const { fileCounts } = usePrComments()
+  const noteCounts = useFileNoteCounts()
   const gridRef = useRef<HTMLUListElement>(null)
   const { reviewByPath, openCommentsByPath, verdictOf } = useFileCategories(reviewFiles)
 
@@ -52,6 +54,7 @@ export function FileGrid({ files, reviewFiles = files, currentPath, onOpen, onAp
             viewed={review?.viewed ?? false}
             openComments={openCommentsByPath.get(file.path) ?? 0}
             prComments={fileCounts.get(file.path)}
+            notes={noteCounts.get(file.path)}
             updated={reviewFile !== undefined && fileIsUpdated(review, reviewFile)}
             reviewable={reviewFile !== undefined}
             onOpen={() => onOpen(file.path)}

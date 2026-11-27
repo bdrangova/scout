@@ -33,10 +33,8 @@ describe('paths', () => {
     expect(sessionRoute('test-run', 'sid', 'review')).toBe('/t/sid/review')
     expect(testRunRoute('sid', 'review')).toBe('/t/sid/review')
     expect(testRunRoute('sid', 'review', 's1-pass')).toBe('/t/sid/review/s1-pass')
-    expect(otherKindRoute('code-review')).toBe('/t')
-    expect(otherKindRoute('test-run')).toBe('/pr')
-    expect(otherKindRoute('pr-review')).toBe('/')
-    expect(otherKindRoute('worktrees')).toBe('/d')
+    expect(otherKindRoute('work')).toBe('/pr')
+    expect(otherKindRoute('inbox')).toBe('/')
     expect(sessionRoute('pr-review', 'sid', 'files')).toBe('/s/sid/files')
   })
 

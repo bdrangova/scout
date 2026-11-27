@@ -7,7 +7,7 @@ import { SessionContext } from '@/lib/session-context'
 import { ReviewProvider } from '@/state/ReviewProvider'
 import { commentFixture, reviewFixture, reviewResponseFixture, SESSION_ID, sessionDetailFixture } from '@/test/fixtures'
 import { mockReviewApi } from '@/test/mock-api'
-import { EvidenceCard } from './EvidenceCard'
+import { EvidenceFull } from './EvidenceFull'
 
 vi.mock('@streamdown/mermaid', () => ({
   mermaid: { name: 'mermaid', type: 'diagram', language: 'mermaid', getMermaid: () => ({ initialize() {}, render: async () => ({ svg: '' }) }) },
@@ -38,7 +38,7 @@ function renderVideoCard(response = reviewResponseFixture()) {
     <MemoryRouter>
       <SessionContext.Provider value={{ sessionId: SESSION_ID, detail: sessionDetailFixture, reload: () => {} }}>
         <ReviewProvider>
-          <EvidenceCard item={VIDEO} sessionId={SESSION_ID} active />
+          <EvidenceFull item={VIDEO} sessionId={SESSION_ID} commentToken={0} />
         </ReviewProvider>
       </SessionContext.Provider>
     </MemoryRouter>,

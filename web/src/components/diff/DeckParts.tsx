@@ -16,7 +16,6 @@ export function NavButton({ label, disabled, onClick, children }: NavButtonProps
     <Button
       size="icon"
       aria-label={label}
-      title={label}
       disabled={disabled}
       onClick={onClick}
       className="hidden size-[46px] shrink-0 self-center rounded-full hover:bg-yellow hover:text-on-yellow md:inline-flex [&_svg]:size-5"

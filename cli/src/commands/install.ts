@@ -24,56 +24,20 @@ export const RETIRED_PERMISSION = 'Bash(ai-review *)'
 const MCP_RECORD = 'claude mcp (user)'
 export const MCP_ADD_ARGS = ['mcp', 'add', '--scope', 'user', 'playwright', '--', 'npx', '@playwright/mcp@latest', '--caps=devtools']
 
-const TEMPLATE_FILES = [
-  { from: 'skills/scout-pr-review/SKILL.md', to: '.claude/skills/scout-pr-review/SKILL.md', mode: 0o644 },
-  { from: 'skills/scout-pr-review/SKILL.md', to: '.agents/skills/scout-pr-review/SKILL.md', mode: 0o644 },
-  { from: 'skills/scout-development-review/SKILL.md', to: '.claude/skills/scout-development-review/SKILL.md', mode: 0o644 },
-  { from: 'skills/scout-apply-review/SKILL.md', to: '.claude/skills/scout-apply-review/SKILL.md', mode: 0o644 },
-  { from: 'skills/scout-blueprint-groups/SKILL.md', to: '.claude/skills/scout-blueprint-groups/SKILL.md', mode: 0o644 },
-  { from: 'skills/scout-pr-comments/SKILL.md', to: '.claude/skills/scout-pr-comments/SKILL.md', mode: 0o644 },
-  { from: 'skills/scout-test-plan/SKILL.md', to: '.claude/skills/scout-test-plan/SKILL.md', mode: 0o644 },
-  { from: 'skills/scout-data-setup/SKILL.md', to: '.claude/skills/scout-data-setup/SKILL.md', mode: 0o644 },
-  { from: 'skills/scout-test-run/SKILL.md', to: '.claude/skills/scout-test-run/SKILL.md', mode: 0o644 },
-  { from: 'skills/scout-apply-test-review/SKILL.md', to: '.claude/skills/scout-apply-test-review/SKILL.md', mode: 0o644 },
-  { from: 'skills/run-app/SKILL.md', to: '.claude/skills/run-app/SKILL.md', mode: 0o644 },
-  { from: 'skills/run-app/SKILL.md', to: '.agents/skills/run-app/SKILL.md', mode: 0o644 },
-  { from: 'skills/snapshot-db/SKILL.md', to: '.claude/skills/snapshot-db/SKILL.md', mode: 0o644 },
-  { from: 'skills/snapshot-db/SKILL.md', to: '.agents/skills/snapshot-db/SKILL.md', mode: 0o644 },
-  { from: 'skills/reproduce/SKILL.md', to: '.claude/skills/reproduce/SKILL.md', mode: 0o644 },
-  { from: 'skills/reproduce/SKILL.md', to: '.agents/skills/reproduce/SKILL.md', mode: 0o644 },
-  { from: 'skills/journal/SKILL.md', to: '.claude/skills/journal/SKILL.md', mode: 0o644 },
-  { from: 'skills/journal/SKILL.md', to: '.agents/skills/journal/SKILL.md', mode: 0o644 },
-  { from: 'skills/jira-snapshot/SKILL.md', to: '.claude/skills/jira-snapshot/SKILL.md', mode: 0o644 },
-  { from: 'skills/jira-snapshot/SKILL.md', to: '.agents/skills/jira-snapshot/SKILL.md', mode: 0o644 },
-  { from: 'skills/write-for-reviewers/SKILL.md', to: '.claude/skills/write-for-reviewers/SKILL.md', mode: 0o644 },
-  { from: 'skills/write-for-reviewers/SKILL.md', to: '.agents/skills/write-for-reviewers/SKILL.md', mode: 0o644 },
-  { from: 'skills/review-choices/SKILL.md', to: '.claude/skills/review-choices/SKILL.md', mode: 0o644 },
-  { from: 'skills/review-choices/SKILL.md', to: '.agents/skills/review-choices/SKILL.md', mode: 0o644 },
-  { from: 'skills/record-resolutions/SKILL.md', to: '.claude/skills/record-resolutions/SKILL.md', mode: 0o644 },
-  { from: 'skills/record-resolutions/SKILL.md', to: '.agents/skills/record-resolutions/SKILL.md', mode: 0o644 },
-  { from: 'skills/test-run-index/SKILL.md', to: '.claude/skills/test-run-index/SKILL.md', mode: 0o644 },
-  { from: 'skills/test-run-index/SKILL.md', to: '.agents/skills/test-run-index/SKILL.md', mode: 0o644 },
-  { from: 'skills/capture-evidence/SKILL.md', to: '.claude/skills/capture-evidence/SKILL.md', mode: 0o644 },
-  { from: 'skills/capture-evidence/SKILL.md', to: '.agents/skills/capture-evidence/SKILL.md', mode: 0o644 },
-  { from: 'skills/pr-description/SKILL.md', to: '.claude/skills/pr-description/SKILL.md', mode: 0o644 },
-  { from: 'skills/pr-description/SKILL.md', to: '.agents/skills/pr-description/SKILL.md', mode: 0o644 },
-  { from: 'skills/open-pr/SKILL.md', to: '.claude/skills/open-pr/SKILL.md', mode: 0o644 },
-  { from: 'skills/open-pr/SKILL.md', to: '.agents/skills/open-pr/SKILL.md', mode: 0o644 },
-  { from: 'skills/default-code-review/SKILL.md', to: '.claude/skills/default-code-review/SKILL.md', mode: 0o644 },
-  { from: 'skills/default-code-review/SKILL.md', to: '.agents/skills/default-code-review/SKILL.md', mode: 0o644 },
-  { from: 'skills/scout-feature-test/SKILL.md', to: '.claude/skills/scout-feature-test/SKILL.md', mode: 0o644 },
-  { from: 'skills/pick-checkout/SKILL.md', to: '.claude/skills/pick-checkout/SKILL.md', mode: 0o644 },
-  { from: 'skills/pick-checkout/SKILL.md', to: '.agents/skills/pick-checkout/SKILL.md', mode: 0o644 },
-  { from: 'skills/browser-recording/SKILL.md', to: '.claude/skills/browser-recording/SKILL.md', mode: 0o644 },
-  { from: 'skills/browser-recording/SKILL.md', to: '.agents/skills/browser-recording/SKILL.md', mode: 0o644 },
-  { from: 'skills/verdict-highlights/SKILL.md', to: '.claude/skills/verdict-highlights/SKILL.md', mode: 0o644 },
-  { from: 'skills/verdict-highlights/SKILL.md', to: '.agents/skills/verdict-highlights/SKILL.md', mode: 0o644 },
-  { from: 'skills/prepare-test-data/SKILL.md', to: '.claude/skills/prepare-test-data/SKILL.md', mode: 0o644 },
-  { from: 'skills/prepare-test-data/SKILL.md', to: '.agents/skills/prepare-test-data/SKILL.md', mode: 0o644 },
-  { from: 'skills/run-scenario/SKILL.md', to: '.claude/skills/run-scenario/SKILL.md', mode: 0o644 },
-  { from: 'skills/run-scenario/SKILL.md', to: '.agents/skills/run-scenario/SKILL.md', mode: 0o644 },
-  { from: `hooks/${PENDING_HOOK}`, to: `.claude/hooks/${PENDING_HOOK}`, mode: 0o755 },
+/** The installed skills (cli/templates/skills/<name>, `SKILL.md` plus its `references/`); `agents` also puts them where Codex reads skills. */
+export const SKILLS = [
+  { name: 'scout-development-review', agents: true },
+  { name: 'scout-pr-review', agents: true },
+  { name: 'scout-feature-test', agents: false },
+  { name: 'scout-apply-review', agents: false },
+  { name: 'scout-pr-comments', agents: false },
+  { name: 'run-app', agents: true },
+  { name: 'open-pr', agents: true },
+  { name: 'snapshot-db', agents: true },
+  { name: 'scout-conventions', agents: true },
 ] as const
+
+const HOOK_FILES = [{ from: `hooks/${PENDING_HOOK}`, to: `.claude/hooks/${PENDING_HOOK}`, mode: 0o755 }] as const
 
 /** Skills installed under older names; install removes them so the old commands stop showing up. */
 const RETIRED_SKILLS = [
@@ -87,6 +51,44 @@ const RETIRED_SKILLS = [
   'address-pr-comments',
   'feature-test',
 ] as const
+
+/**
+ * Skills earlier Scout installs put into a repository that now live inside the ones in `SKILLS` (as modes, stages or reference
+ * files). Install removes them from `.claude/skills` and `.agents/skills`, but only a folder that still has Scout's shape.
+ */
+export const OBSOLETE_SKILLS = [
+  'scout-blueprint-groups',
+  'journal',
+  'jira-snapshot',
+  'default-code-review',
+  'pick-checkout',
+  'scout-test-plan',
+  'scout-data-setup',
+  'scout-test-run',
+  'run-scenario',
+  'test-run-index',
+  'prepare-test-data',
+  'scout-apply-test-review',
+  'record-resolutions',
+  'reproduce',
+  'capture-evidence',
+  'browser-recording',
+  'verdict-highlights',
+  'pr-description',
+  'write-for-reviewers',
+  'review-choices',
+] as const
+
+/**
+ * Scout wrote this folder: it holds nothing but a `SKILL.md` whose frontmatter `name` is the folder name and that mentions Scout.
+ * A user's own skill of the same name (more files, another text) is left alone.
+ */
+async function isScoutSkillFolder(dir: string, name: string): Promise<boolean> {
+  const entries = await readdir(dir).catch(() => null)
+  if (entries === null || entries.filter((e) => e !== '.DS_Store').join('|') !== 'SKILL.md') return false
+  const text = await readFile(path.join(dir, 'SKILL.md'), 'utf8').catch(() => '')
+  return new RegExp(`^name:\\s*${name}\\s*$`, 'm').test(text) && /scout/i.test(text)
+}
 
 export interface InstallOptions {
   home: string
@@ -210,8 +212,18 @@ export async function installIntoRepo(options: InstallOptions): Promise<InstallR
     changes.push(note === undefined ? { path: file, action } : { path: file, action, note })
   }
 
-  // Skills and hooks.
-  for (const file of TEMPLATE_FILES) {
+  // Skills (every file of the skill's folder) and hooks.
+  for (const skill of SKILLS) {
+    const skillDir = path.join(templates, 'skills', skill.name)
+    for (const rel of await filesUnder(skillDir)) {
+      const content = await readFile(path.join(skillDir, ...rel.split('/')), 'utf8')
+      for (const root of skill.agents ? ['.claude', '.agents'] : ['.claude']) {
+        const to = `${root}/skills/${skill.name}/${rel}`
+        record(to, await writeIfChanged(path.join(repo, ...to.split('/')), content, 0o644))
+      }
+    }
+  }
+  for (const file of HOOK_FILES) {
     const content = await readFile(path.join(templates, ...file.from.split('/')), 'utf8')
     record(file.to, await writeIfChanged(path.join(repo, ...file.to.split('/')), content, file.mode))
   }
@@ -227,6 +239,20 @@ export async function installIntoRepo(options: InstallOptions): Promise<InstallR
       if (await lstat(dir).then(() => true, () => false)) {
         await rm(dir, { recursive: true, force: true })
         record(rel, 'removed')
+      }
+    }
+  }
+
+  for (const name of OBSOLETE_SKILLS) {
+    for (const root of ['.claude', '.agents']) {
+      const rel = `${root}/skills/${name}`
+      const dir = path.join(repo, root, 'skills', name)
+      if (!(await lstat(dir).then(() => true, () => false))) continue
+      if (await isScoutSkillFolder(dir, name)) {
+        await rm(dir, { recursive: true, force: true })
+        record(rel, 'removed', 'now part of another Scout skill')
+      } else {
+        record(rel, 'skipped', 'not a Scout skill, left alone')
       }
     }
   }

@@ -14,7 +14,7 @@ export const PrResolveItemSchema = z.object({
   note: z.string(),
   commit: z.string().regex(/^[0-9a-f]{7,40}$/i, 'commit must be a 7-40 hex char sha').optional(),
   files: z.array(z.string()).optional(),
-  /** The reply the agent proposes for the reviewer on GitHub (stored as `proposedReply`; the user edits it, and it is posted only after a Submit). */
+  /** The reply the agent proposes for the reviewer on GitHub (stored as `proposedReply`; the user edits it, and it is posted only after a Send). */
   reply: z.string().trim().min(1).max(PR_REPLY_MAX_LENGTH).optional(),
 })
 export type PrResolveItem = z.infer<typeof PrResolveItemSchema>
@@ -70,7 +70,7 @@ export function registerPrResolve(program: Command): void {
     .option('--note <text>', 'what changed and where, or the reason it was declined')
     .option('--commit <sha>', 'the commit that contains the fix (omit while uncommitted)')
     .option('--files <paths>', 'comma-separated paths touched for this comment')
-    .option('--reply <text>', 'one or two sentences for the reviewer on GitHub, written as the author; the user can edit it in the dashboard and it is posted only after they submit')
+    .option('--reply <text>', 'one or two sentences for the reviewer on GitHub, written as the author; the user can edit it in the dashboard and it is posted only after they send')
     .option('--from <file>', 'JSON array of { comment, status, note, commit?, files?, reply? } instead of the flags')
     .action(async (id: string, flags: PrResolveFlags) => {
       let items: PrResolveItem[]

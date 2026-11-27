@@ -1,116 +1,43 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { commentFixture, reviewFixture, SESSION_ID, sessionDetailFixture } from '@/test/fixtures'
+import { SESSION_ID } from '@/test/fixtures'
 import { renderShell } from '@/test/render-shell'
 import { RailSection } from './RailSlot'
 
-const FILES = sessionDetailFixture.tree.files
-const verdict = (index: number, value: 'approved' | 'rejected') => {
-  const file = FILES[index]
-  if (!file) throw new Error('fixture too small')
-  return [file.path, { verdict: value, fingerprint: file.fingerprint, viewed: true }] as const
-}
 const rail = () => screen.getByRole('complementary', { name: 'Session panel' })
 
 describe('SessionRail', () => {
   beforeEach(() => window.localStorage.clear())
 
-  describe('identity', () => {
-    it('is roomy on the other pages: tickets, title, repository, the diff stats and both branches', () => {
-      renderShell(`/s/${SESSION_ID}/spec`)
-      const side = within(rail())
-      expect(side.getByRole('group', { name: 'Tickets' })).toBeInTheDocument()
-      expect(side.getByRole('heading', { level: 2, name: sessionDetailFixture.manifest.title })).toBeInTheDocument()
-      expect(side.getByLabelText('Repository qbdvision')).toBeInTheDocument()
-      expect(side.getByText('+2,556')).toBeInTheDocument()
-      expect(side.getByText('into')).toBeInTheDocument()
-      expect(side.getByText('from')).toBeInTheDocument()
-      expect(side.getByTitle(/^Base branch/)).toHaveTextContent('origin/main')
-    })
-
-    it('lists every ticket on one scrolling row, with the collapse chevron in front of them', () => {
-      renderShell(`/s/${SESSION_ID}/spec`)
-      const side = within(rail())
-      const tickets = side.getByRole('group', { name: 'Tickets' })
-      expect(tickets).toHaveClass('overflow-x-auto')
-      expect(tickets).not.toHaveClass('flex-wrap')
-      expect(within(tickets).getAllByText(/^[A-Z]+-\d+$/)).toHaveLength(sessionDetailFixture.manifest.tickets.length)
-      const chevron = side.getByRole('button', { name: 'Collapse session details' })
-      expect(chevron.compareDocumentPosition(tickets) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    })
-
-    it('is one line on Files by default', () => {
-      renderShell(`/s/${SESSION_ID}/files`)
-      const side = within(rail())
-      expect(side.getByText(sessionDetailFixture.manifest.title)).toBeInTheDocument()
-      expect(side.queryByRole('group', { name: 'Tickets' })).not.toBeInTheDocument()
-      expect(side.getByRole('button', { name: 'Expand session details' })).toHaveAttribute('aria-expanded', 'false')
-    })
-
-    it('remembers the density per group and starts from each group’s own', () => {
-      window.localStorage.setItem('scout:rail-density:other', 'compact')
-      renderShell(`/s/${SESSION_ID}/spec`)
-      const side = within(rail())
-      expect(side.queryByRole('group', { name: 'Tickets' })).not.toBeInTheDocument()
-      fireEvent.click(side.getByRole('button', { name: 'Expand session details' }))
-      expect(side.getByRole('group', { name: 'Tickets' })).toBeInTheDocument()
-      expect(window.localStorage.getItem('scout:rail-density:other')).toBe('roomy')
-      expect(window.localStorage.getItem('scout:rail-density:files')).toBeNull()
-      fireEvent.click(side.getByRole('button', { name: 'Collapse session details' }))
-      expect(side.queryByRole('group', { name: 'Tickets' })).not.toBeInTheDocument()
-    })
-
-    it('warns when the repository is on another branch than the session was published on', () => {
-      renderShell(`/s/${SESSION_ID}/spec`, { detail: { ...sessionDetailFixture, tree: { ...sessionDetailFixture.tree, branch: 'other-branch' } } })
-      expect(within(rail()).getByText('Branch changed')).toBeInTheDocument()
-    })
-  })
-
-  describe('review state', () => {
-    it('says awaiting review with the empty bar and no suggestion before the first verdict', () => {
-      renderShell(`/s/${SESSION_ID}/spec`)
-      const side = within(rail())
-      expect(side.getByText('0/6')).toBeInTheDocument()
-      expect(side.getByRole('img', { name: '0 approved · 0 rejected · 0 commented · 6 not reviewed' })).toBeInTheDocument()
-      expect(side.queryByText('Suggested')).not.toBeInTheDocument()
-    })
-
-    it('splits the bar by verdict, counts open comments as commented and suggests requesting changes after a rejection', () => {
-      const comment = commentFixture('c1', { kind: 'file', ref: FILES[2]?.path ?? null }, 'Hmm')
-      renderShell(`/s/${SESSION_ID}/spec`, { review: reviewFixture({ files: Object.fromEntries([verdict(0, 'approved'), verdict(1, 'rejected')]), comments: [comment] }) })
-      const side = within(rail())
-      expect(side.getByText('3/6')).toBeInTheDocument()
-      expect(side.getByRole('img', { name: '1 approved · 1 rejected · 1 commented · 3 not reviewed' })).toBeInTheDocument()
-    })
-
-    it('keeps the counts in compact', () => {
-      renderShell(`/s/${SESSION_ID}/files`, { review: reviewFixture({ files: Object.fromEntries([verdict(0, 'rejected')]) }) })
-      const side = within(rail())
-      expect(side.getByText('1/6')).toBeInTheDocument()
-      expect(side.getByText('1 rejected')).toBeInTheDocument()
-      expect(side.queryByText('Suggested decision')).not.toBeInTheDocument()
-      expect(side.queryByText('5 not reviewed')).not.toBeInTheDocument()
-    })
-  })
-
   describe('visibility', () => {
-    it('is hidden by the bar toggle and the choice is remembered', () => {
+    it('is hidden by the edge handle (not a bar button) and the choice is remembered', () => {
       const { bar } = renderShell(`/s/${SESSION_ID}/spec`)
-      fireEvent.click(within(bar).getByRole('button', { name: 'Hide sidebar' }))
+      expect(within(bar).queryByRole('button', { name: 'Hide sidebar' })).not.toBeInTheDocument()
+      const hide = screen.getByRole('button', { name: 'Hide sidebar' })
+      expect(hide).toHaveAttribute('aria-controls', 'session-rail')
+      expect(rail().closest('[data-slot="rail-wrap"]')).toContainElement(hide)
+      fireEvent.click(hide)
       expect(screen.queryByRole('complementary', { name: 'Session panel' })).not.toBeInTheDocument()
       expect(window.localStorage.getItem('scout:rail')).toBe('closed')
-      expect(within(bar).getByRole('button', { name: 'Show sidebar' })).toHaveTextContent('0/6')
+      // The handle stays, on the left edge, to bring the rail back.
+      const show = screen.getByRole('button', { name: 'Show sidebar' })
+      expect(show).toHaveAttribute('aria-expanded', 'false')
+      fireEvent.click(show)
+      expect(rail()).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Hide sidebar' }))
+      expect(within(bar).getByRole('region', { name: 'Review progress' })).toHaveTextContent('0 of 6 reviewed')
     })
 
-    it('starts closed when it was left closed', () => {
+    it('starts closed when it was left closed, with the handle to open it', () => {
       window.localStorage.setItem('scout:rail', 'closed')
-      renderShell(`/s/${SESSION_ID}/submit`)
+      renderShell(`/s/${SESSION_ID}/files`)
       expect(screen.queryByRole('complementary', { name: 'Session panel' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Show sidebar' })).toBeInTheDocument()
     })
   })
 
   describe('section block', () => {
-    it('renders what the page puts in a RailSection, above the review state, and nothing for a page that puts nothing', () => {
+    it('holds only what the page puts in a RailSection: no identity, no review state, no density button', () => {
       renderShell(`/s/${SESSION_ID}/spec`, {
         page: (
           <RailSection>
@@ -118,12 +45,14 @@ describe('SessionRail', () => {
           </RailSection>
         ),
       })
-      const block = within(rail()).getByText('Spec sources')
-      expect(within(rail()).getByRole('region', { name: 'Review state' }).compareDocumentPosition(block) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+      expect(within(rail()).getByText('Spec sources')).toBeInTheDocument()
+      expect(within(rail()).queryByRole('group', { name: 'Tickets' })).not.toBeInTheDocument()
+      expect(within(rail()).queryByRole('region', { name: 'Review state' })).not.toBeInTheDocument()
+      expect(within(rail()).queryByRole('button', { name: /session details/ })).not.toBeInTheDocument()
     })
 
     it('leaves the slot empty when the page has no block', () => {
-      renderShell(`/s/${SESSION_ID}/extras`)
+      renderShell(`/s/${SESSION_ID}/spec`)
       expect(rail().querySelector('[data-slot="rail-section-slot"]')).toBeEmptyDOMElement()
     })
 
@@ -138,19 +67,5 @@ describe('SessionRail', () => {
       })
       expect(screen.queryByText('Spec sources')).not.toBeInTheDocument()
     })
-  })
-})
-
-describe('SessionRail identity of a test run', () => {
-  beforeEach(() => window.localStorage.clear())
-
-  it('shows tickets, title, feature · area and the run folder shortened to its path in the checkout', () => {
-    renderShell(`/t/${SESSION_ID}/overview`, { kind: 'test-run' })
-    const side = within(rail())
-    expect(side.getByRole('group', { name: 'Tickets' })).toBeInTheDocument()
-    expect(side.getByRole('heading', { level: 2, name: 'Demo feature test run' })).toBeInTheDocument()
-    expect(side.getByText('f · a')).toBeInTheDocument()
-    expect(side.getByLabelText('Checkout qbdvision')).toHaveTextContent('qbdvision')
-    expect(side.queryByText('into')).not.toBeInTheDocument()
   })
 })

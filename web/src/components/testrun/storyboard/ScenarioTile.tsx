@@ -9,6 +9,7 @@ import { SCENARIO_STATUS_LABEL, SCENARIO_STATUS_TONE } from "@/lib/scenario-stat
 import { cn } from "@/lib/utils";
 import { VERDICT_STYLE, verdictKind } from "@/lib/verdict";
 import { useReview } from "@/state/review-context";
+import { mediaItems, type PairItem } from "../compare/media-items";
 import { scenarioAccentClass } from "./scenario-accent";
 import type { Scenario } from "./scenario-types";
 
@@ -48,8 +49,12 @@ export function ScenarioTile({ sessionId, scenario, current, openComments, onOpe
   const Icon = style.icon;
   const stamp = verdict === "none" ? null : VERDICT_STAMP[verdict];
   const { videos, screenshots, data } = scenario.evidence;
+  const pairs = mediaItems(scenario).filter((item): item is PairItem => item.type === "pair");
+  const pair = pairs.find((item) => item.before?.kind === "image" || item.after?.kind === "image");
+  const beforeShot = pair?.before?.kind === "image" ? pair.before : null;
+  const afterShot = pair?.after?.kind === "image" ? pair.after : null;
   const shot = screenshots[0];
-  const counts = [count(videos.length, "video"), count(screenshots.length, "screenshot"), count(data.length, "data file")].filter(
+  const counts = [count(pairs.length, "step"), count(videos.length, "video"), count(screenshots.length, "screenshot"), count(data.length, "data file")].filter(
     (part) => part !== null,
   );
 
@@ -90,7 +95,17 @@ export function ScenarioTile({ sessionId, scenario, current, openComments, onOpe
         className="flex w-full flex-col gap-[9px] rounded-[inherit] px-3.5 pt-5 pb-[13px] text-left focus-visible:outline-none"
       >
         <span className="flex h-24 w-full items-center justify-center overflow-hidden rounded-lg border-fine border-line bg-sunken text-ink-muted">
-          {shot !== undefined ? (
+          {beforeShot !== null && afterShot !== null ? (
+            <span data-slot="split-thumb" className="relative flex size-full">
+              <img src={runFileUrl(sessionId, beforeShot.path)} alt="" loading="lazy" className="h-full w-1/2 object-cover" />
+              <img src={runFileUrl(sessionId, afterShot.path)} alt="" loading="lazy" className="h-full w-1/2 border-l-fine border-line object-cover" />
+              <span aria-hidden title="Before | After" className="absolute right-1 bottom-1 rounded-sm border-fine border-line bg-surface px-1 font-mono text-[10px] leading-4 font-bold text-ink">
+                B/A
+              </span>
+            </span>
+          ) : beforeShot !== null || afterShot !== null ? (
+            <img src={runFileUrl(sessionId, (beforeShot ?? afterShot)?.path ?? "")} alt="" loading="lazy" className="size-full object-cover" />
+          ) : shot !== undefined ? (
             <img src={runFileUrl(sessionId, shot.path)} alt="" loading="lazy" className="size-full object-cover" />
           ) : (
             <ListChecks aria-hidden className="size-7" />
@@ -129,7 +144,7 @@ export function ScenarioTile({ sessionId, scenario, current, openComments, onOpe
         <Button
           size="icon-sm"
           aria-label={`Approve ${scenario.title}`}
-          title="Approve (A)"
+          title="Approve" shortcut="A"
           onClick={onApprove}
           className={cn(
             "absolute top-2.5 right-2 z-20 size-[26px] rounded-full border-ok-bd/60 bg-surface text-green shadow-none",

@@ -273,6 +273,28 @@ describe('test-run sessions on a changing run folder', () => {
     expect((await request(app).get(runFile('bugs/x/screenshots/1.png'))).status).toBe(404)
   })
 
+  it('serves the before / after captures a step names, and only those', async () => {
+    const indexPath = path.join(runPath(), 'test-run.json')
+    const index = JSON.parse(fs.readFileSync(indexPath, 'utf8')) as { mode?: string; scenarios: { steps?: unknown[] }[] }
+    fs.mkdirSync(path.join(runPath(), 'pair'), { recursive: true })
+    fs.writeFileSync(path.join(runPath(), 'pair', 'before.png'), 'B')
+    fs.writeFileSync(path.join(runPath(), 'pair', 'after.png'), 'A')
+    fs.writeFileSync(path.join(runPath(), 'pair', 'unlisted.png'), 'U')
+    index.mode = 'fix'
+    const [first] = index.scenarios
+    if (!first) throw new Error('no scenario')
+    first.steps = [{ label: 'Open', before: { image: 'run:pair/before.png' }, after: { image: 'run:pair/after.png' } }]
+    const updated = nextRunUpdate(app)
+    fs.writeFileSync(indexPath, JSON.stringify(index))
+    await updated
+    const detail = await detailOf(app)
+    expect(detail.index.mode).toBe('fix')
+    expect(detail.missing).not.toContain('run:pair/before.png')
+    expect((await request(app).get(runFile('run/pair/before.png'))).status).toBe(200)
+    expect((await request(app).get(runFile('run/pair/after.png'))).status).toBe(200)
+    expect((await request(app).get(runFile('run/pair/unlisted.png'))).status).toBe(404)
+  })
+
   it('does not follow a symlink planted at an indexed path, nor one in a directory of it', async () => {
     const target = path.join(runPath(), 'scenarios', 's3-gap', 'screenshots', 's3-01-a.png')
     fs.rmSync(target)

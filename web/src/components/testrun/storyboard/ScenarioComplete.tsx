@@ -1,25 +1,24 @@
 import { ScoutMascot } from '@/components/brand/Scout';
 import { ArrowLeftIcon, SendIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link } from "react-router";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { useSendSheet } from "@/components/send/send-context";
+import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { Panel, PanelBody, PanelHeader, PanelTitle } from "@/components/ui/panel";
-import { testRunRoute } from "@/lib/paths";
 
 export interface ScenarioCompleteProps {
-  sessionId: string;
   /** Leave the end state and return to the current scenario. */
   onBack: () => void;
-  /** The current view (cards or grid), kept behind the panel, blurred and inert. */
+  /** The current view (Full or Grid), kept behind the panel, blurred and inert. */
   children: ReactNode;
 }
 
 /**
  * The end of the scenario review, the counterpart of the file review's `ReviewComplete`: the view stays on screen but
- * blurred and out of reach (inert, hidden from assistive tech), under a centered panel that leads to Submit.
+ * blurred and out of reach (inert, hidden from assistive tech), under a centered panel that opens the Send sheet.
  */
-export function ScenarioComplete({ sessionId, onBack, children }: ScenarioCompleteProps) {
+export function ScenarioComplete({ onBack, children }: ScenarioCompleteProps) {
+  const sheet = useSendSheet();
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper" data-review-complete>
       <div inert aria-hidden className="pointer-events-none flex min-h-0 flex-1 scale-[1.02] flex-col blur-[7px] select-none">
@@ -38,11 +37,11 @@ export function ScenarioComplete({ sessionId, onBack, children }: ScenarioComple
             <Notice tone="ok" data-status="ready">
               Every scenario has a verdict
             </Notice>
-            <Link to={testRunRoute(sessionId, "submit")} className={buttonVariants({ variant: "primary" })}>
+            <Button variant="primary" disabled={sheet === null} onClick={() => sheet?.setOpen(true)}>
               <SendIcon aria-hidden />
-              Submit
-            </Link>
-            <Button variant="ghost" size="icon-sm" aria-label="Back to scenarios" title="Back to scenarios" onClick={onBack} className="text-ink-muted shadow-none hover:text-ink">
+              Send
+            </Button>
+            <Button variant="ghost" size="icon-sm" aria-label="Back to scenarios" onClick={onBack} className="text-ink-muted shadow-none hover:text-ink">
               <ArrowLeftIcon aria-hidden />
             </Button>
           </PanelBody>

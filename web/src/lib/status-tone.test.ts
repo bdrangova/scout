@@ -4,8 +4,15 @@ import { STATUS_TONE } from './status-tone'
 describe('STATUS_TONE', () => {
   it('names the session states', () => {
     expect(STATUS_TONE.session('approved')).toMatchObject({ tone: 'ok', label: 'Approved', pulse: false })
-    expect(STATUS_TONE.session('ready')).toMatchObject({ tone: 'ok', label: 'Ready to submit', pulse: false })
+    expect(STATUS_TONE.session('ready')).toMatchObject({ tone: 'ok', label: 'Ready to send', pulse: false })
     expect(STATUS_TONE.session('updated').label).toBe('Updated since sent')
+  })
+
+  it('words the ready state by kind: Ready to copy in a PR review, Ready to send elsewhere, same icon and hue', () => {
+    expect(STATUS_TONE.session('ready', 'pr-review').label).toBe('Ready to copy')
+    for (const kind of ['code-review', 'test-run', undefined]) expect(STATUS_TONE.session('ready', kind).label).toBe('Ready to send')
+    expect(STATUS_TONE.session('ready', 'pr-review')).toMatchObject({ hue: 'ready', icon: STATUS_TONE.session('ready').icon })
+    expect(STATUS_TONE.session('approved', 'pr-review').label).toBe('Approved')
   })
 
   it('gives each lifecycle state its own label, hue and icon; plain "Sent" is gone', () => {

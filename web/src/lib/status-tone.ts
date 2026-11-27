@@ -66,14 +66,14 @@ function sessionSpec(hue: SessionHue, tone: Tone, label: string, icon: LucideIco
 }
 
 /**
- * The review lifecycle, one meaning each: Awaiting review, In progress, Ready to submit (all files
+ * The review lifecycle, one meaning each: Awaiting review, In progress, Ready to send (Ready to copy in a PR review; all files
  * reviewed, nothing sent), Changes sent (a decision went to the agent; Approve only ever makes
  * Approved), Updated since sent (re-review), Approved (Approve sent, nothing changed).
  */
 const SESSION: Record<SessionStatus, SessionToneSpec> = {
   unreviewed: sessionSpec('awaiting', 'neutral', 'Awaiting review', CircleDashed),
   'in-progress': sessionSpec('progress', 'info', 'In progress', ListChecks),
-  ready: sessionSpec('ready', 'ok', 'Ready to submit', ClipboardCheck),
+  ready: sessionSpec('ready', 'ok', 'Ready to send', ClipboardCheck),
   sent: sessionSpec('changes', 'neutral', 'Changes sent', Send),
   updated: sessionSpec('updated', 'warn', 'Updated since sent', RefreshCw),
   approved: sessionSpec('approved', 'ok', 'Approved', CircleCheck),
@@ -94,9 +94,12 @@ const VERDICT: Record<Verdict, ToneSpec> = {
   rejected: { tone: 'err', label: 'Changes requested', pulse: false },
 }
 
-/** One place for "what colour is this state": session, file and verdict all resolve to a `Tone`. */
+/** A PR review only copies its comments, so its ready state reads "Ready to copy"; every other kind (a development session, a test run) is "Ready to send". */
+const READY_TO_COPY: SessionToneSpec = { ...SESSION.ready, label: 'Ready to copy' }
+
+/** One place for "what colour is this state": session, file and verdict all resolve to a `Tone`. `kind` is the session's kind, when known: it only changes the wording of the ready state. */
 export const STATUS_TONE = {
-  session: (status: SessionStatus): SessionToneSpec => SESSION[status],
+  session: (status: SessionStatus, kind?: string): SessionToneSpec => (status === 'ready' && kind === 'pr-review' ? READY_TO_COPY : SESSION[status]),
   file: (status: FileStatus): ToneSpec => FILE[status],
   verdict: (verdict: Verdict): ToneSpec => VERDICT[verdict],
 } as const

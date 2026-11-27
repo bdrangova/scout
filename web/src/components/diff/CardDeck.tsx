@@ -19,11 +19,11 @@ export interface CardDeckProps {
   commentFocusToken?: number
   /** Set when `files` are one scope's files: verdicts are read from and pinned to the full diff. */
   scope?: ScopeReview
-  /** The next cards showing as layers behind the open one (default on). */
+  /** The next cards showing as layers behind the open one (off by default; only the Blueprint's card pile asks for it). */
   stacked?: boolean
 }
 
-export function CardDeck({ files, currentPath, sessionId, onNavigate, commentFocusToken = 0, scope, stacked = true }: CardDeckProps) {
+export function CardDeck({ files, currentPath, sessionId, onNavigate, commentFocusToken = 0, scope, stacked = false }: CardDeckProps) {
   const { fileReview, commentsFor } = useReview()
   const sendVerdict = useVerdictAction()
   const foundIndex = files.findIndex((file) => file.path === currentPath)
@@ -61,7 +61,7 @@ export function CardDeck({ files, currentPath, sessionId, onNavigate, commentFoc
   }
 
   return (
-    <div className="flex min-h-0 flex-1 items-stretch justify-center gap-3 px-4 pt-11 pb-5 md:gap-5 md:px-7">
+    <div className={cn('flex min-h-0 flex-1 items-stretch justify-center gap-3 px-4 pb-5 md:gap-5 md:px-7', stacked ? 'pt-11' : 'pt-2')}>
       <NavButton label="Previous file" disabled={index === 0} onClick={() => step(-1)}>
         <ChevronLeft aria-hidden />
       </NavButton>

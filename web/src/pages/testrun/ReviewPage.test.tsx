@@ -60,6 +60,7 @@ function renderReview(
   const api = mockReviewApi(review);
   stubRunResources({
     "run/scenarios/s1-pass/data/out.json": '{"rows":3,"ok":true}',
+    "run/logs/run.log": "boot ok\nlistening on 4546\nrequest /items\ndone\nwarn: slow query\nerror: empty result\nstack frame\nstack frame\nclosed",
   });
   render(
     <StrictMode>
@@ -95,14 +96,12 @@ function renderReview(
 
 const BASE = `/t/${SESSION_ID}/review`;
 const scenario = (name: string) => screen.getByRole("article", { name });
-function composer(scope: HTMLElement): HTMLElement {
-  const box = scope.querySelector<HTMLElement>('[data-slot="comment-box"]');
-  if (!box) throw new Error("comment box is not open");
-  return box;
-}
 const sidebar = () =>
   within(rail()).getByRole("navigation", { name: "Scenarios" });
 const SHOT = "run:scenarios/s1-pass/screenshots/s1-01-a.png";
+const toolbar = () => within(screen.getByRole("toolbar", { name: "Scenarios" }));
+const shown = (article: HTMLElement) => article.querySelector<HTMLElement>("[data-evidence]");
+const caption = (article: HTMLElement) => article.querySelector<HTMLElement>('[data-slot="evidence-caption"]');
 
 describe("Test run review", () => {
   beforeAll(() => {
@@ -162,25 +161,33 @@ describe("Test run review", () => {
     expect(
       within(failing).getByRole("list", { name: "Layers" }),
     ).toHaveTextContent("e2e · Fail");
+    // The steps are a disclosure under the media, collapsed until asked for.
+    expect(within(failing).queryByText(/Filter to a value with no matches/)).toBeNull();
+    await userEvent.setup().click(within(failing).getByRole("button", { name: /Steps/ }));
     expect(
       await within(failing).findByText(/Filter to a value with no matches/),
     ).toBeInTheDocument();
     expect(screen.queryByRole("article", { name: "Happy path" })).toBeNull();
   });
 
-  it("shows the steps table above the cards and the collapsible rows below them", async () => {
+  it("shows the evidence first, then the collapsed Steps, with the verdict buttons at the bottom and no Comment button of its own", async () => {
     renderReview(BASE);
     const happy = await screen.findByRole("article", { name: "Happy path" });
-    const steps = within(happy).getByRole("table", { name: "Steps" });
-    expect(steps).toHaveTextContent("Open the feature");
-    const cards = within(happy).getByRole("region", { name: "Evidence" });
-    const rows = within(happy).getByRole("button", { name: /Log excerpts/ });
+    const media = within(happy).getByText("Full run").closest("[data-slot='evidence-caption']");
+    const area = happy.querySelector('[data-slot="evidence-area"]');
+    const steps = within(happy).getByRole("button", { name: /Steps/ });
+    expect(steps).toHaveAttribute("aria-expanded", "false");
+    expect(within(happy).queryByRole("table", { name: "Steps" })).toBeNull();
     const before = Node.DOCUMENT_POSITION_FOLLOWING;
-    expect(steps.compareDocumentPosition(cards) & before).toBeTruthy();
-    expect(cards.compareDocumentPosition(rows) & before).toBeTruthy();
-    expect(
-      within(happy).getByRole("button", { name: "Approve" }),
-    ).toBeInTheDocument();
+    expect(area!.compareDocumentPosition(media as Node) & before).toBeTruthy();
+    expect(media!.compareDocumentPosition(steps) & before).toBeTruthy();
+    await userEvent.setup().click(steps);
+    expect(within(happy).getByRole("table", { name: "Steps" })).toHaveTextContent("Open the feature");
+    expect(within(happy).getByRole("button", { name: "Approve" })).toBeInTheDocument();
+    expect(within(happy).getByRole("button", { name: "Reject" })).toBeInTheDocument();
+    // One comment entry: the toolbar's.
+    expect(within(happy).queryByRole("button", { name: "Comment" })).toBeNull();
+    expect(toolbar().getByRole("button", { name: /^Comment/ })).toBeInTheDocument();
   });
 
   it("saves a verdict pinned to the scenario fingerprint", async () => {
@@ -250,21 +257,15 @@ describe("Test run review", () => {
     user: ReturnType<typeof userEvent.setup>,
     kind: string | null,
   ) {
-    const failing = await screen.findByRole("article", {
-      name: "Empty result",
-    });
-    const section = within(
-      within(failing).getByRole("region", { name: "Comments on Empty result" }),
-    );
+    await screen.findByRole("article", { name: "Empty result" });
+    // The one entry: the toolbar's Comment button. The kinds appear only inside the open composer.
+    expect(screen.queryByRole("button", { name: "Incorrect" })).toBeNull();
+    await user.click(toolbar().getByRole("button", { name: /^Comment/ }));
+    const section = within(screen.getByRole("complementary", { name: "Comments on Empty result" }));
     if (kind !== null)
       await user.click(section.getByRole("button", { name: kind }));
-    await user.click(
-      section.getByRole("button", { name: "Comment on Empty result" }),
-    );
     await user.type(section.getByRole("textbox"), "The banner copy is wrong");
-    await user.click(
-      within(composer(failing.querySelector("section[aria-label^='Comments on']") as HTMLElement)).getByRole("button", { name: "Comment" }),
-    );
+    await user.click(section.getByRole("button", { name: "Comment" }));
     return section;
   }
 
@@ -306,28 +307,24 @@ describe("Test run review", () => {
     );
   });
 
-  it("opens the collapsible rows on demand: log excerpt and linked bug", async () => {
+  it("a log excerpt opens Run details at that log, and a linked bug opens it at that bug", async () => {
     renderReview(BASE);
     const user = userEvent.setup();
     const happy = await screen.findByRole("article", { name: "Happy path" });
-    await user.click(
-      within(happy).getByRole("button", { name: /Log excerpts/ }),
-    );
-    expect(await within(happy).findByText("boot ok")).toBeInTheDocument();
+    await user.click(within(happy).getByRole("button", { name: /^Log excerpt/ }));
+    const sheet = await screen.findByRole("dialog", { name: "Run details" });
+    expect(screen.getByTestId("where")).toHaveTextContent("details=logs");
+    expect(screen.getByTestId("where")).toHaveTextContent("item=");
+    expect(await within(sheet).findByText(/boot ok/)).toBeInTheDocument();
     cleanup();
     renderReview(`${BASE}/s2-fail`);
-    const failing = await screen.findByRole("article", {
-      name: "Empty result",
-    });
-    await user.click(
-      within(failing).getByRole("button", { name: /Linked gaps and bugs/ }),
-    );
-    expect(
-      within(failing).getByRole("link", {
-        name: "Empty result shows an error",
-      }),
-    ).toBeInTheDocument();
-    expect(within(failing).getByText("DEMO-1")).toBeInTheDocument();
+    const failing = await screen.findByRole("article", { name: "Empty result" });
+    const linked = within(failing).getByRole("button", { name: /Bug\s*Empty result shows an error/ });
+    await user.click(linked);
+    const bugs = await screen.findByRole("dialog", { name: "Run details" });
+    expect(screen.getByTestId("where")).toHaveTextContent("details=bugs");
+    expect(within(bugs).getAllByText("Empty result shows an error").length).toBeGreaterThan(0);
+    expect(within(sidebar()).getByRole("button", { name: /Empty result/ }).querySelector('[data-slot="linked-bugs"]')).not.toBeNull();
   });
 
   describe("verdict toggle", () => {
@@ -390,16 +387,16 @@ describe("Test run review", () => {
     });
   });
 
-  describe("swipe and grid of scenarios", () => {
-    it("shows the scenarios as a grid of tiles, the toggle is in the session bar, and a tile opens its scenario in swipe mode", async () => {
+  describe("Grid and Full", () => {
+    it("opens in Full, flips to Grid from the toolbar, and a tile opens its scenario in Full", async () => {
       renderReview(BASE);
       const user = userEvent.setup();
       await screen.findByRole("article", { name: "Happy path" });
-      // The toggle is in the bar, not in the rail.
-      expect(within(rail()).queryByRole("group", { name: "Review mode" })).toBeNull();
-      const toggle = within(screen.getByRole("banner")).getByRole("group", { name: "Review mode" });
-      expect(within(toggle).getByRole("link", { name: "Swipe" })).toHaveAttribute("aria-current", "true");
-      await user.click(within(toggle).getByRole("link", { name: "Grid" }));
+      // No view switch in the session bar or the rail: it is in the page's toolbar row.
+      expect(within(screen.getAllByRole("banner")[0]!).queryByRole("group", { name: "Review mode" })).toBeNull();
+      expect(within(rail()).queryByRole("group", { name: "Scenario view" })).toBeNull();
+      expect(toolbar().getByRole("button", { name: "Full" })).toHaveAttribute("aria-pressed", "true");
+      await user.click(toolbar().getByRole("button", { name: "Grid" }));
       await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(`${BASE}/s1-pass?mode=grid`));
       const grid = await screen.findByRole("list", { name: "All scenarios" });
       expect(
@@ -410,115 +407,93 @@ describe("Test run review", () => {
       expect(grid.querySelector("[data-current]")).toHaveAttribute("data-scenario", "s1-pass");
       expect(within(grid).getByText("1 video · 1 screenshot · 1 data file")).toBeInTheDocument();
       expect(screen.queryByRole("article", { name: "Happy path" })).toBeNull();
+      // The status filter row is gone.
+      expect(screen.queryByRole("group", { name: "Show scenarios" })).toBeNull();
 
       await user.click(within(grid).getByRole("button", { name: "Export" }));
-      await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(`${BASE}/s3-gap?mode=swipe`));
+      await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(`${BASE}/s3-gap`));
+      expect(screen.getByTestId("where")).not.toHaveTextContent("mode=");
       expect(await screen.findByRole("article", { name: "Export" })).toBeInTheDocument();
       expect(screen.queryByRole("list", { name: "All scenarios" })).toBeNull();
     });
 
-    it("Shift+arrows move through a scenario's evidence, plain arrows between scenarios", async () => {
+    it("← → step the evidence item, ↑ ↓ (and J K) the scenarios", async () => {
       renderReview(`${BASE}/s1-pass`);
       const happy = await screen.findByRole("article", { name: "Happy path" });
-      expect(within(happy).getByRole("article", { name: "Full run" })).toBeInTheDocument();
-      fireEvent.keyDown(window, { key: "ArrowRight", shiftKey: true });
-      expect(within(happy).getByRole("article", { name: "Rows listed" })).toBeInTheDocument();
-      expect(screen.getByTestId("where")).toHaveTextContent(`${BASE}/s1-pass`);
-      fireEvent.keyDown(window, { key: "ArrowLeft", shiftKey: true });
-      expect(within(happy).getByRole("article", { name: "Full run" })).toBeInTheDocument();
+      expect(shown(happy)).toHaveAttribute("data-evidence", "video");
+      expect(caption(happy)).toHaveTextContent("Full run");
+      expect(screen.getByRole("group", { name: "Item 1 of 3" })).toBeInTheDocument();
       fireEvent.keyDown(window, { key: "ArrowRight" });
+      expect(shown(happy)).toHaveAttribute("data-evidence", "image");
+      expect(caption(happy)).toHaveTextContent("Rows listed");
+      expect(screen.getByRole("group", { name: "Item 2 of 3" })).toBeInTheDocument();
+      expect(screen.getByTestId("where")).toHaveTextContent(`${BASE}/s1-pass`);
+      fireEvent.keyDown(window, { key: "ArrowLeft" });
+      expect(caption(happy)).toHaveTextContent("Full run");
+      fireEvent.keyDown(window, { key: "ArrowDown" });
       expect(screen.getByTestId("where")).toHaveTextContent(`${BASE}/s2-fail`);
       expect(await screen.findByRole("article", { name: "Empty result" })).toBeInTheDocument();
-      fireEvent.keyDown(window, { key: "ArrowLeft" });
+      fireEvent.keyDown(window, { key: "ArrowUp" });
+      expect(screen.getByTestId("where")).toHaveTextContent(`${BASE}/s1-pass`);
+      fireEvent.keyDown(window, { key: "j" });
+      expect(screen.getByTestId("where")).toHaveTextContent(`${BASE}/s2-fail`);
+      fireEvent.keyDown(window, { key: "k" });
       expect(screen.getByTestId("where")).toHaveTextContent(`${BASE}/s1-pass`);
     });
 
-    it("picks an evidence item from the thumbnail strip", async () => {
-      renderReview(`${BASE}/s1-pass`);
-      const user = userEvent.setup();
-      const happy = await screen.findByRole("article", { name: "Happy path" });
-      const strip = within(happy).getByRole("list", { name: "Evidence thumbnails" });
-      await user.click(within(strip).getByRole("button", { name: "Show Output" }));
-      expect(within(happy).getByRole("article", { name: "Output" })).toBeInTheDocument();
-      expect(within(strip).getByRole("button", { name: "Show Output" })).toHaveAttribute("aria-current", "true");
-    });
-  });
-
-  describe("evidence cards", () => {
-    it("shows the evidence as swipe cards: the video first, then the screenshot and the data file, one at a time", async () => {
+    it("shows one evidence item at a time, as large as the area allows: the video first, then the screenshot and the data file, no thumbnail strip", async () => {
       renderReview(BASE);
       const user = userEvent.setup();
       const happy = await screen.findByRole("article", { name: "Happy path" });
-      const deck = within(happy).getByRole("region", { name: "Evidence" });
-      expect(
-        within(deck).getByRole("article", { name: "Full run" }),
-      ).toHaveAttribute("data-evidence", "video");
-      expect(
-        within(deck).queryByRole("article", { name: "Rows listed" }),
-      ).toBeNull();
-      await user.click(within(deck).getByRole("button", { name: "Next item" }));
-      expect(
-        within(deck).getByRole("article", { name: "Rows listed" }),
-      ).toHaveAttribute("data-evidence", "image");
-      await user.click(within(deck).getByRole("button", { name: "Next item" }));
-      const data = within(deck).getByRole("article", { name: "Output" });
-      expect(await within(data).findByText(/"rows": 3/)).toBeInTheDocument();
-      expect(
-        within(deck).getByRole("button", { name: "Next item" }),
-      ).toBeDisabled();
+      expect(happy.querySelectorAll("[data-evidence]")).toHaveLength(1);
+      expect(within(happy).queryByRole("list", { name: "Evidence thumbnails" })).toBeNull();
+      expect(shown(happy)).toHaveAttribute("data-evidence", "video");
+      await user.click(toolbar().getByRole("button", { name: "Next item" }));
+      expect(shown(happy)).toHaveAttribute("data-evidence", "image");
+      expect(within(happy).getByRole("link", { name: "Open original" })).toBeInTheDocument();
+      await user.click(toolbar().getByRole("button", { name: "Next item" }));
+      expect(shown(happy)).toHaveAttribute("data-evidence", "data");
+      expect(await within(happy).findByText(/"rows": 3/)).toBeInTheDocument();
+      expect(toolbar().getByRole("button", { name: "Next item" })).toBeDisabled();
     });
 
-    it("comments on a single screenshot: its own composer stores a run-file comment with the picked kind", async () => {
+    it("comments on a single screenshot from the toolbar: the composer's target picker stores a run-file comment with the picked kind", async () => {
       const api = renderReview(BASE);
       const user = userEvent.setup();
       const happy = await screen.findByRole("article", { name: "Happy path" });
-      await user.click(
-        within(happy).getByRole("button", { name: "Next item" }),
-      );
-      const card = within(happy).getByRole("article", { name: "Rows listed" });
-      await user.click(within(card).getByRole("button", { name: "Incorrect" }));
-      await user.click(
-        within(card).getByRole("button", { name: "Comment on Rows listed" }),
-      );
-      await user.type(within(card).getByRole("textbox"), "Row 3 is missing");
-      await user.click(
-        within(composer(card.closest("article") as HTMLElement)).getByRole(
-          "button",
-          { name: "Comment" },
-        ),
-      );
+      await user.click(toolbar().getByRole("button", { name: "Next item" }));
+      await user.click(toolbar().getByRole("button", { name: /^Comment/ }));
+      const aside = within(screen.getByRole("complementary", { name: "Comments on Happy path" }));
+      await user.click(aside.getByRole("button", { name: "Rows listed" }));
+      await user.click(aside.getByRole("button", { name: "Incorrect" }));
+      await user.type(aside.getByRole("textbox", { name: "Comment on Rows listed" }), "Row 3 is missing");
+      await user.click(aside.getByRole("button", { name: "Comment" }));
       await waitFor(() => expect(api.puts.at(-1)?.review.comments.length ?? 0).toBeGreaterThan(0));
       expect(api.puts.at(-1)?.review.comments[0]).toMatchObject({
         target: { kind: "run-file", ref: SHOT },
         body: "Row 3 is missing",
         kind: "incorrect",
       });
-      // It is listed on the card, not in the scenario's own comments.
-      expect(await within(card).findByText("Row 3 is missing")).toBeInTheDocument();
-      expect(
-        within(
-          within(happy).getByRole("region", { name: "Comments on Happy path" }),
-        ).queryByText("Row 3 is missing"),
-      ).toBeNull();
+      // It is listed under the file's own heading, and the composer closed again.
+      expect(await within(happy).findByText("Row 3 is missing")).toBeInTheDocument();
+      expect(within(happy).getByRole("heading", { name: "On Rows listed" })).toBeInTheDocument();
     });
 
-    it("filters Swipe and the rail together, keeps the filter in the URL and in Grid", async () => {
+    it("has one filter: the rail's unreviewed-only switch keeps the rail, the stepper and Grid to scenarios without a verdict, and lives in the URL", async () => {
       const s1 = testRunDetailFixture.scenarios[0]!;
       const stored = reviewFixture({ files: { [s1.id]: { verdict: "approved", fingerprint: s1.fingerprint, viewed: true } } });
       renderReview(`${BASE}/s2-fail`, testRunDetailFixture, reviewResponseFixture(stored));
       const user = userEvent.setup();
       await screen.findByRole("article", { name: "Empty result" });
-      const bar = screen.getByRole("group", { name: "Show scenarios" });
-      await user.click(within(bar).getByRole("button", { name: /Unreviewed/ }));
-      await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("show=none"));
+      await user.click(within(rail()).getByRole("button", { name: /Unreviewed only/ }));
+      await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("unreviewed=1"));
       expect(within(sidebar()).getAllByRole("button").map((row) => row.getAttribute("data-scenario"))).toEqual(["s2-fail", "s3-gap"]);
-      expect(screen.getByText("1 / 2", { selector: "p" })).toBeInTheDocument();
-      expect(within(rail()).getByText("2 of 3")).toBeInTheDocument();
+      expect(screen.getByRole("group", { name: "Scenario 1 of 2" })).toBeInTheDocument();
 
-      await user.click(within(within(screen.getByRole("banner")).getByRole("group", { name: "Review mode" })).getByRole("link", { name: "Grid" }));
+      await user.click(toolbar().getByRole("button", { name: "Grid" }));
       const grid = await screen.findByRole("list", { name: "All scenarios" });
       expect(within(grid).getAllByRole("listitem").map((tile) => tile.getAttribute("data-scenario"))).toEqual(["s2-fail", "s3-gap"]);
-      expect(within(screen.getByRole("group", { name: "Show scenarios" })).getByRole("button", { name: /Unreviewed/ })).toHaveAttribute("aria-pressed", "true");
+      expect(within(rail()).getByRole("button", { name: /Unreviewed only/ })).toHaveAttribute("aria-pressed", "true");
     });
 
     it("a screenshot comment marks the scenario commented, shows its count in the rail and stays on it", async () => {
@@ -528,28 +503,21 @@ describe("Test run review", () => {
       const row = within(sidebar()).getByRole("button", { name: /Happy path/ });
       expect(within(row).getByLabelText("1 open comment")).toBeInTheDocument();
       expect(row).toHaveAttribute("data-verdict", "commented");
-      expect(screen.getByText("1 / 3", { selector: "p" })).toBeInTheDocument();
+      expect(screen.getByRole("group", { name: "Scenario 1 of 3" })).toBeInTheDocument();
     });
 
     it("comments on a data file the same way", async () => {
       const api = renderReview(BASE);
       const user = userEvent.setup();
-      const happy = await screen.findByRole("article", { name: "Happy path" });
-      const next = () => within(happy).getByRole("button", { name: "Next item" });
-      await user.click(next());
-      await user.click(next());
-      const card = within(happy).getByRole("article", { name: "Output" });
-      await user.click(within(card).getByRole("button", { name: "Not clear" }));
-      await user.click(
-        within(card).getByRole("button", { name: "Comment on Output" }),
-      );
-      await user.type(within(card).getByRole("textbox"), "What is ok?");
-      await user.click(
-        within(composer(card.closest("article") as HTMLElement)).getByRole(
-          "button",
-          { name: "Comment" },
-        ),
-      );
+      await screen.findByRole("article", { name: "Happy path" });
+      await user.click(toolbar().getByRole("button", { name: "Next item" }));
+      await user.click(toolbar().getByRole("button", { name: "Next item" }));
+      await user.click(toolbar().getByRole("button", { name: /^Comment/ }));
+      const aside = within(screen.getByRole("complementary", { name: "Comments on Happy path" }));
+      await user.click(aside.getByRole("button", { name: "Output" }));
+      await user.click(aside.getByRole("button", { name: "Not clear" }));
+      await user.type(aside.getByRole("textbox", { name: "Comment on Output" }), "What is ok?");
+      await user.click(aside.getByRole("button", { name: "Comment" }));
       await waitFor(() => expect(api.puts.at(-1)?.review.comments.length ?? 0).toBeGreaterThan(0));
       expect(api.puts.at(-1)?.review.comments[0]).toMatchObject({
         target: {
@@ -575,31 +543,33 @@ describe("Test run review", () => {
         scenarios.map((entry) => [entry.id, { verdict: "approved" as const, fingerprint: entry.fingerprint, viewed: true }]),
       );
 
-    it("renders the first scenario card with its header, steps, actions and counters", async () => {
+    it("renders the first scenario in Full: one compact header row, the verdict buttons, the stepper and the one Comment button in the toolbar", async () => {
       renderReview(BASE);
       const card = await screen.findByRole("article", { name: "Happy path" });
+      const header = card.querySelector('[data-slot="scenario-header"]');
+      expect(header).toHaveTextContent("Happy path");
       expect(within(card).getByText("Pass")).toBeInTheDocument();
-      expect(within(card).getByText("scenario 1 of 3")).toBeInTheDocument();
       expect(within(card).getByRole("button", { name: "Approve" })).toBeInTheDocument();
       expect(within(card).getByRole("button", { name: "Reject" })).toBeInTheDocument();
-      expect(within(card).getByRole("button", { name: "Comment" })).toBeInTheDocument();
-      expect(screen.getByText("1 / 3", { selector: "p" })).toBeInTheDocument();
+      expect(toolbar().getByRole("button", { name: /^Comment/ })).toBeInTheDocument();
+      expect(screen.getByRole("group", { name: "Scenario 1 of 3" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Previous scenario" })).toBeDisabled();
-      expect(document.querySelectorAll('[data-slot="deck-peek"]')).toHaveLength(2);
+      // No permanent comments column.
+      expect(within(card).queryByRole("complementary")).toBeNull();
     });
 
-    it("moves between scenarios with ←, → and J / K, marks them viewed, and the nav buttons step too", async () => {
+    it("moves between scenarios with ↓, ↑ and J / K, marks them viewed, and the nav buttons step too", async () => {
       const api = renderReview(BASE);
       await screen.findByRole("article", { name: "Happy path" });
-      fireEvent.keyDown(window, { key: "ArrowRight" });
-      expect(await screen.findByText("2 / 3", { selector: "p" })).toBeInTheDocument();
+      fireEvent.keyDown(window, { key: "ArrowDown" });
+      expect(await screen.findByRole("group", { name: "Scenario 2 of 3" })).toBeInTheDocument();
       expect(await screen.findByRole("article", { name: "Empty result" })).toBeInTheDocument();
       fireEvent.keyDown(window, { key: "k" });
-      expect(await screen.findByText("1 / 3", { selector: "p" })).toBeInTheDocument();
+      expect(await screen.findByRole("group", { name: "Scenario 1 of 3" })).toBeInTheDocument();
       fireEvent.keyDown(window, { key: "j" });
-      expect(await screen.findByText("2 / 3", { selector: "p" })).toBeInTheDocument();
+      expect(await screen.findByRole("group", { name: "Scenario 2 of 3" })).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Next scenario" }));
-      expect(await screen.findByText("3 / 3", { selector: "p" })).toBeInTheDocument();
+      expect(await screen.findByRole("group", { name: "Scenario 3 of 3" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Next scenario" })).toBeDisabled();
       await waitFor(() => expect(api.puts.at(-1)?.review.files["s2-fail"]?.viewed).toBe(true), { timeout: 1500 });
     });
@@ -607,7 +577,7 @@ describe("Test run review", () => {
     it("opens the review's current scenario when the URL names none, the URL's scenario otherwise", async () => {
       const stored = reviewFixture({ ui: { mode: "swipe", currentFile: "s2-fail", section: "files" } });
       renderReview(BASE, testRunDetailFixture, reviewResponseFixture(stored));
-      expect(await screen.findByText("2 / 3", { selector: "p" })).toBeInTheDocument();
+      expect(await screen.findByRole("group", { name: "Scenario 2 of 3" })).toBeInTheDocument();
       await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent(`${BASE}/s2-fail`));
     });
 
@@ -617,13 +587,13 @@ describe("Test run review", () => {
         files: approvedWith(S1, S3),
       });
       renderReview(BASE, testRunDetailFixture, reviewResponseFixture(stored));
-      expect(await screen.findByText("2 / 3", { selector: "p" })).toBeInTheDocument();
+      expect(await screen.findByRole("group", { name: "Scenario 2 of 3" })).toBeInTheDocument();
     });
 
     it("a URL that names a scenario wins over the review's current one and updates it", async () => {
       const stored = reviewFixture({ ui: { mode: "swipe", currentFile: "s2-fail", section: "files" } });
       const api = renderReview(`${BASE}/s3-gap`, testRunDetailFixture, reviewResponseFixture(stored));
-      expect(await screen.findByText("3 / 3", { selector: "p" })).toBeInTheDocument();
+      expect(await screen.findByRole("group", { name: "Scenario 3 of 3" })).toBeInTheDocument();
       await waitFor(() => expect(api.puts.at(-1)?.review.ui.currentFile).toBe("s3-gap"), { timeout: 1500 });
     });
 
@@ -631,7 +601,7 @@ describe("Test run review", () => {
       const api = renderReview(BASE);
       const card = await screen.findByRole("article", { name: "Happy path" });
       await userEvent.setup().click(within(card).getByRole("button", { name: "Approve" }));
-      expect(await screen.findByText("2 / 3", { selector: "p" })).toBeInTheDocument();
+      expect(await screen.findByRole("group", { name: "Scenario 2 of 3" })).toBeInTheDocument();
       await waitFor(() => expect(api.puts.some((put) => put.review.files["s1-pass"]?.verdict === "approved")).toBe(true));
       const saved = api.puts.find((put) => put.review.files["s1-pass"]?.verdict === "approved");
       expect(saved?.review.ui.currentFile).toBe("s2-fail");
@@ -644,12 +614,12 @@ describe("Test run review", () => {
       const api = renderReview(BASE);
       const card = await screen.findByRole("article", { name: "Happy path" });
       await userEvent.setup().click(within(card).getByRole("button", { name: "Approve" }));
-      expect(await screen.findByText("2 / 3", { selector: "p" })).toBeInTheDocument();
+      expect(await screen.findByRole("group", { name: "Scenario 2 of 3" })).toBeInTheDocument();
       expect(toast).toHaveBeenLastCalledWith("Approved Happy path", expect.objectContaining({ id: "verdict-undo", action: expect.objectContaining({ label: "Undo" }) }));
       const action = vi.mocked(toast).mock.lastCall?.[1]?.action;
       if (action === undefined || action === null || typeof action !== "object" || !("onClick" in action)) throw new Error("the toast has no Undo action");
       act(() => action.onClick(new MouseEvent("click") as never));
-      expect(await screen.findByText("1 / 3", { selector: "p" })).toBeInTheDocument();
+      expect(await screen.findByRole("group", { name: "Scenario 1 of 3" })).toBeInTheDocument();
       expect(screen.getByRole("article", { name: "Happy path" })).toHaveAttribute("data-verdict", "none");
       await waitFor(() => expect(api.puts.at(-1)?.review.files["s1-pass"]?.verdict ?? "none").toBe("none"));
 
@@ -679,10 +649,9 @@ describe("Test run review", () => {
       await waitFor(() => expect(box).toHaveFocus());
       const submit = screen.getByRole("button", { name: "Comment & Reject" });
       expect(submit).toBeDisabled();
-      expect(screen.getByText("Rejecting · add a comment")).toBeInTheDocument();
       await userEvent.setup().type(box, "Wrong total");
       fireEvent.keyDown(box, { key: "Enter", metaKey: true });
-      expect(await screen.findByText("2 / 3", { selector: "p" })).toBeInTheDocument();
+      expect(await screen.findByRole("group", { name: "Scenario 2 of 3" })).toBeInTheDocument();
       await waitFor(() => expect(api.puts.some((put) => put.review.files["s1-pass"]?.verdict === "rejected")).toBe(true));
       const saved = api.puts.find((put) => put.review.files["s1-pass"]?.verdict === "rejected");
       expect(saved?.review.comments[0]).toMatchObject({ target: { kind: "scenario", ref: "s1-pass" }, body: "Wrong total" });
@@ -704,7 +673,7 @@ describe("Test run review", () => {
       await screen.findByRole("textbox", { name: "Why reject Happy path?" });
       fireEvent.keyDown(window, { key: "x" });
       expect(await screen.findByRole("textbox", { name: "Comment on Happy path" })).toBeInTheDocument();
-      expect(screen.getByText("1 / 3", { selector: "p" })).toBeInTheDocument();
+      expect(screen.getByRole("group", { name: "Scenario 1 of 3" })).toBeInTheDocument();
     });
 
     it("C opens the card's comment box", async () => {
@@ -719,11 +688,11 @@ describe("Test run review", () => {
       const api = renderReview(BASE);
       const card = await screen.findByRole("article", { name: "Happy path" });
       const user = userEvent.setup();
-      await user.click(within(card).getByRole("button", { name: "Comment on Happy path" }));
+      await user.click(toolbar().getByRole("button", { name: /^Comment/ }));
       await user.type(within(card).getByRole("textbox", { name: "Comment on Happy path" }), "Looks off");
       expect(within(card).getByText("Sent with the verdict.")).toBeInTheDocument();
       await user.click(within(card).getByRole("button", { name: "Reject" }));
-      expect(await screen.findByText("2 / 3", { selector: "p" })).toBeInTheDocument();
+      expect(await screen.findByRole("group", { name: "Scenario 2 of 3" })).toBeInTheDocument();
       await waitFor(() => expect(api.puts.some((put) => put.review.files["s1-pass"]?.verdict === "rejected")).toBe(true));
       expect(api.puts.at(-1)?.review.comments[0]).toMatchObject({ target: { kind: "scenario", ref: "s1-pass" }, body: "Looks off" });
     });
@@ -736,7 +705,7 @@ describe("Test run review", () => {
       renderReview(`${BASE}/s1-pass`, withChangedScenario(testRunDetailFixture, "s2-fail"), reviewResponseFixture(reviewFixture({ files: stale })));
       const first = await screen.findByRole("article", { name: "Happy path" });
       expect(first).toHaveAttribute("data-verdict", "approved");
-      fireEvent.keyDown(window, { key: "ArrowRight" });
+      fireEvent.keyDown(window, { key: "ArrowDown" });
       const second = await screen.findByRole("article", { name: "Empty result" });
       expect(within(second).getByText("Updated")).toBeInTheDocument();
       expect(second).toHaveAttribute("data-verdict", "none");
@@ -746,14 +715,16 @@ describe("Test run review", () => {
       const allButFirst = approvedWith(S2, S3);
       const panel = () => screen.findByRole("heading", { level: 2, name: "Review complete" });
 
-      it("shows the end panel with the Submit link over the blurred deck; the verdict keys are off and a step leaves it", async () => {
+      it("shows the end panel with the Send button over the blurred view; the verdict keys are off and a step leaves it", async () => {
         const api = renderReview(BASE, testRunDetailFixture, reviewResponseFixture(reviewFixture({ files: allButFirst })));
         const card = await screen.findByRole("article", { name: "Happy path" });
         await userEvent.setup().click(within(card).getByRole("button", { name: "Approve" }));
         expect(await panel()).toBeInTheDocument();
-        expect(screen.queryByText("Submit page")).not.toBeInTheDocument();
-        const submit = within(screen.getByRole("region", { name: "Review complete" })).getByRole("link", { name: "Submit" });
-        expect(submit).toHaveAttribute("href", `/t/${SESSION_ID}/submit`);
+        const send = within(screen.getByRole("region", { name: "Review complete" })).getByRole("button", { name: "Send" });
+        fireEvent.click(send);
+        expect(await screen.findByRole("dialog", { name: "Send review" })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Close" }));
+        await waitFor(() => expect(screen.queryByRole("dialog", { name: "Send review" })).toBeNull());
         expect(screen.queryByRole("article", { name: "Happy path" })).not.toBeInTheDocument();
         expect(screen.getByRole("article", { name: "Happy path", hidden: true })).toHaveAttribute("data-verdict", "approved");
 
@@ -763,7 +734,7 @@ describe("Test run review", () => {
         await waitFor(() => expect(api.puts.some((put) => put.review.files["s1-pass"]?.verdict === "approved")).toBe(true));
         expect(api.puts.at(-1)?.review.files["s1-pass"]?.verdict).toBe("approved");
 
-        fireEvent.keyDown(window, { key: "ArrowLeft" });
+        fireEvent.keyDown(window, { key: "ArrowUp" });
         await waitFor(() => expect(screen.queryByRole("heading", { level: 2, name: "Review complete" })).not.toBeInTheDocument());
         expect(screen.getByRole("article", { name: "Happy path" })).toBeInTheDocument();
       });
@@ -783,7 +754,7 @@ describe("Test run review", () => {
         await panel();
         fireEvent.click(within(sidebar()).getByRole("button", { name: /Empty result/ }));
         await waitFor(() => expect(screen.queryByRole("heading", { level: 2, name: "Review complete" })).not.toBeInTheDocument());
-        expect(await screen.findByText("2 / 3", { selector: "p" })).toBeInTheDocument();
+        expect(await screen.findByRole("group", { name: "Scenario 2 of 3" })).toBeInTheDocument();
       });
 
       it("shows the end panel over the grid too", async () => {
@@ -799,14 +770,14 @@ describe("Test run review", () => {
     });
 
     describe("grid mode", () => {
-      it("ignores the card keys, approves a focused tile with A, and a tile opens in the last card mode", async () => {
+      it("ignores the card keys, approves a focused tile with A, and a tile opens in Full", async () => {
         const api = renderReview(`${BASE}?mode=grid`);
         const grid = await screen.findByRole("list", { name: "All scenarios" });
         expect(grid.children).toHaveLength(3);
         expect(screen.queryByRole("article", { name: "Happy path" })).not.toBeInTheDocument();
         await waitFor(() => expect(api.puts.at(-1)?.review.ui.mode).toBe("grid"), { timeout: 1500 });
 
-        fireEvent.keyDown(window, { key: "ArrowRight" });
+        fireEvent.keyDown(window, { key: "ArrowDown" });
         fireEvent.keyDown(window, { key: "a" });
         expect(grid.querySelector("[data-current]")).toHaveAttribute("data-scenario", "s1-pass");
         expect(api.puts.some((put) => put.review.files["s1-pass"]?.verdict === "approved")).toBe(false);
@@ -818,24 +789,20 @@ describe("Test run review", () => {
         expect(grid.querySelector('[data-scenario="s2-fail"]')).toHaveAttribute("data-verdict", "approved");
         expect(api.puts.find((put) => put.review.files["s2-fail"]?.verdict === "approved")?.review.files["s2-fail"]?.fingerprint).toBe(S2.fingerprint);
 
-        window.localStorage.setItem("scout:last-card-mode", "scroll");
         fireEvent.click(screen.getByRole("button", { name: "Export" }));
         expect(await screen.findByRole("article", { name: "Export" })).toBeInTheDocument();
-        expect(screen.getByTestId("where")).toHaveTextContent(`${BASE}/s3-gap?mode=swipe`);
+        expect(screen.getByTestId("where")).toHaveTextContent(`${BASE}/s3-gap`);
+        expect(screen.getByTestId("where")).not.toHaveTextContent("mode=");
       });
 
-      it("filters the tiles by verdict with counts, and the quick button approves", async () => {
+      it("keeps only the unreviewed tiles with the rail's switch, and the quick button approves", async () => {
         const stored = reviewFixture({ files: approvedWith(S1) });
         const api = renderReview(`${BASE}?mode=grid`, testRunDetailFixture, reviewResponseFixture(stored));
         const grid = await screen.findByRole("list", { name: "All scenarios" });
-        const filters = screen.getByRole("group", { name: "Show scenarios" });
-        expect(within(filters).getByRole("button", { name: "All 3" })).toHaveAttribute("aria-pressed", "true");
-        expect(within(filters).getByRole("button", { name: "Approved 1" })).toBeInTheDocument();
-        expect(within(filters).getByRole("button", { name: "Unreviewed 2" })).toBeInTheDocument();
-        fireEvent.click(within(filters).getByRole("button", { name: "Approved 1" }));
-        expect(grid.children).toHaveLength(1);
+        expect(grid.children).toHaveLength(3);
+        fireEvent.click(within(rail()).getByRole("button", { name: /Unreviewed only/ }));
+        await waitFor(() => expect(grid.children).toHaveLength(2));
         expect(screen.queryByRole("button", { name: "Approve Happy path" })).not.toBeInTheDocument();
-        fireEvent.click(within(filters).getByRole("button", { name: "Unreviewed 2" }));
         fireEvent.click(screen.getByRole("button", { name: "Approve Export" }));
         await waitFor(() => expect(api.puts.some((put) => put.review.files["s3-gap"]?.verdict === "approved")).toBe(true));
       });
@@ -850,24 +817,22 @@ describe("Test run review", () => {
         const tile = grid.querySelector('[data-scenario="s2-fail"]') as HTMLElement;
         expect(within(tile).getByText("Commented")).toBeInTheDocument();
         expect(within(tile).getByTitle("1 open comment")).toBeInTheDocument();
-        expect(within(screen.getByRole("group", { name: "Show scenarios" })).getByRole("button", { name: "Commented 1" })).toBeInTheDocument();
       });
     });
 
     describe("the mode param", () => {
-      it("keeps the scenario when the toggle switches, reads scroll as swipe, and saves the mode", async () => {
+      it("keeps the scenario when the switch flips, reads anything but grid as Full, and saves the mode", async () => {
         const api = renderReview(`${BASE}/s2-fail?mode=scroll`);
         await screen.findByRole("article", { name: "Empty result" });
-        const toggle = within(screen.getByRole("banner")).getByRole("group", { name: "Review mode" });
-        expect(within(toggle).getByRole("link", { name: "Swipe" })).toHaveAttribute("aria-current", "true");
-        expect(within(toggle).getByRole("link", { name: "Grid" })).toHaveAttribute("href", `${BASE}/s2-fail?mode=grid`);
+        expect(toolbar().getByRole("button", { name: "Full" })).toHaveAttribute("aria-pressed", "true");
         await waitFor(() => expect(api.puts.at(-1)?.review.ui.mode).toBe("swipe"), { timeout: 1500 });
-        await userEvent.setup().click(within(toggle).getByRole("link", { name: "Grid" }));
+        await userEvent.setup().click(toolbar().getByRole("button", { name: "Grid" }));
         await screen.findByRole("list", { name: "All scenarios" });
+        expect(screen.getByTestId("where")).toHaveTextContent(`${BASE}/s2-fail?mode=grid`);
         await waitFor(() => expect(api.puts.at(-1)?.review.ui.mode).toBe("grid"), { timeout: 1500 });
       });
 
-      it("G opens the grid and G again returns to swipe; S flips to swipe", async () => {
+      it("G flips between Grid and Full, F goes to Full", async () => {
         renderReview(`${BASE}/s2-fail`);
         await screen.findByRole("article", { name: "Empty result" });
         fireEvent.keyDown(window, { key: "g" });
@@ -875,19 +840,21 @@ describe("Test run review", () => {
         expect(screen.getByTestId("where")).toHaveTextContent(`${BASE}/s2-fail?mode=grid`);
         fireEvent.keyDown(window, { key: "g" });
         expect(await screen.findByRole("article", { name: "Empty result" })).toBeInTheDocument();
-        expect(screen.getByTestId("where")).toHaveTextContent("mode=swipe");
+        expect(screen.getByTestId("where")).not.toHaveTextContent("mode=");
         fireEvent.keyDown(window, { key: "g" });
         await screen.findByRole("list", { name: "All scenarios" });
-        fireEvent.keyDown(window, { key: "s" });
+        fireEvent.keyDown(window, { key: "f" });
         expect(await screen.findByRole("article", { name: "Empty result" })).toBeInTheDocument();
       });
 
-      it("has no mode toggle in the bar off the Review page", async () => {
-        cleanup();
-        stubEventSource();
-        renderReview(`/t/${SESSION_ID}/submit`);
-        await screen.findByText("Submit page");
-        expect(screen.queryByRole("group", { name: "Review mode" })).toBeNull();
+      it("has no tab strip and no mode toggle in the bar: the page is Review", async () => {
+        renderReview(BASE);
+        await screen.findByRole("article", { name: "Happy path" });
+        const bar = screen.getAllByRole("banner")[0]!;
+        expect(within(bar).queryByRole("navigation", { name: "Sections" })).toBeNull();
+        expect(within(bar).queryByRole("group", { name: "Review mode" })).toBeNull();
+        expect(within(bar).getByRole("button", { name: /Run details/ })).toBeInTheDocument();
+        expect(within(bar).getByRole("button", { name: /^Send/ })).toBeInTheDocument();
       });
     });
 
@@ -895,5 +862,132 @@ describe("Test run review", () => {
       renderReview(BASE, { ...testRunDetailFixture, scenarios: [] });
       expect(await screen.findByText("No scenarios")).toBeInTheDocument();
     });
+  });
+});
+
+describe("Test run review: before / after", () => {
+  const cap = (name: string) => `run:scenarios/s1-pass/captures/${name}.png`;
+  const paired: TestRunDetail = {
+    ...testRunDetailFixture,
+    index: { ...testRunDetailFixture.index, mode: "fix", base: "master", branch: "QI-501" },
+    scenarios: testRunDetailFixture.scenarios.map((entry) =>
+      entry.id === "s1-pass"
+        ? {
+            ...entry,
+            steps: [
+              { label: "Open", result: "pass", before: { image: cap("open-before"), caption: "broken" }, after: { image: cap("open-after") } },
+              { label: "Export", after: { image: cap("export-after") } },
+              { label: "Legacy", before: { image: cap("legacy-before") } },
+              { label: "Reload", before: { video: "run:v/b.mp4" }, after: { video: "run:v/a.mp4" } },
+            ],
+          }
+        : entry,
+    ),
+  };
+
+  beforeAll(() => {
+    MotionGlobalConfig.skipAnimations = true;
+  });
+
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("shows the first step's pair side by side with the mode's words, the checkout names and the mode chip", async () => {
+    renderReview(`${BASE}/s1-pass`, paired);
+    const article = await screen.findByRole("article", { name: "Happy path" });
+    expect(article.querySelector('[data-compare="side"]')).not.toBeNull();
+    const labels = [...article.querySelectorAll('[data-slot="compare-label"]')].map((node) => node.textContent);
+    expect(labels).toEqual(["Before: reproducesmaster", "After: fixedQI-501"]);
+    expect(within(article).getAllByRole("img").map((img) => img.getAttribute("src"))).toEqual([
+      expect.stringContaining("open-before.png"),
+      expect.stringContaining("open-after.png"),
+    ]);
+    expect(caption(article)).toHaveTextContent("Step 1OpenPassbroken");
+    expect(within(caption(article)!).getByText("Pass")).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="run-mode"]')).toHaveTextContent("Fix");
+    expect(toolbar().getByRole("button", { name: /Side by side/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("keys 1, 2 and 3 pick the layout, B flips the blink image instead of hiding the sidebar, and the choice is remembered", async () => {
+    renderReview(`${BASE}/s1-pass`, paired);
+    const article = await screen.findByRole("article", { name: "Happy path" });
+    fireEvent.keyDown(window, { key: "2" });
+    expect(article.querySelector('[data-compare="wipe"]')).not.toBeNull();
+    expect(within(article).getByRole("slider", { name: "Wipe position" })).toHaveAttribute("aria-valuenow", "50");
+    fireEvent.keyDown(within(article).getByRole("slider"), { key: "ArrowLeft" });
+    expect(within(article).getByRole("slider")).toHaveAttribute("aria-valuenow", "45");
+    fireEvent.keyDown(window, { key: "3" });
+    const blink = () => article.querySelector<HTMLElement>('[data-compare="blink"]');
+    expect(blink()).toHaveAttribute("data-showing", "before");
+    const sidebarOpen = () => document.querySelector("[data-state]")?.getAttribute("data-state");
+    const before = sidebarOpen();
+    fireEvent.keyDown(window, { key: "b" });
+    expect(blink()).toHaveAttribute("data-showing", "after");
+    expect(within(article).getByRole("img")).toHaveAttribute("src", expect.stringContaining("open-after.png"));
+    fireEvent.keyDown(window, { key: "B" });
+    expect(blink()).toHaveAttribute("data-showing", "before");
+    expect(sidebarOpen()).toBe(before);
+    expect(window.localStorage.getItem("scout:compare-mode")).toBe("blink");
+    fireEvent.keyDown(window, { key: "1" });
+    expect(article.querySelector('[data-compare="side"]')).not.toBeNull();
+    expect(window.localStorage.getItem("scout:compare-mode")).toBe("side");
+  });
+
+  it("starts in the remembered layout", async () => {
+    window.localStorage.setItem("scout:compare-mode", "wipe");
+    renderReview(`${BASE}/s1-pass`, paired);
+    const article = await screen.findByRole("article", { name: "Happy path" });
+    expect(article.querySelector('[data-compare="wipe"]')).not.toBeNull();
+    expect(toolbar().getByRole("button", { name: /Wipe/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("shows a lone side at full size with a chip, no empty pane, and Wipe / Blink are off there", async () => {
+    renderReview(`${BASE}/s1-pass`, paired);
+    const article = await screen.findByRole("article", { name: "Happy path" });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    const single = article.querySelector('[data-compare="single"]');
+    expect(single).toHaveAttribute("data-side", "after");
+    expect(within(article).getByText("New on branch")).toBeInTheDocument();
+    expect(article.querySelectorAll('[data-slot="compare-label"]')).toHaveLength(1);
+    expect(toolbar().getByRole("button", { name: /Wipe/ })).toBeDisabled();
+    fireEvent.keyDown(window, { key: "2" });
+    expect(article.querySelector('[data-compare="wipe"]')).toBeNull();
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(article.querySelector('[data-compare="single"]')).toHaveAttribute("data-side", "before");
+    expect(within(article).getByText("Before only")).toBeInTheDocument();
+  });
+
+  it("steps through pairs, then the flat evidence, and a video pair offers only side by side", async () => {
+    renderReview(`${BASE}/s1-pass`, paired);
+    const article = await screen.findByRole("article", { name: "Happy path" });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(article.querySelector('[data-compare="video"]')).not.toBeNull();
+    expect(toolbar().getByRole("button", { name: /Blink/ })).toBeDisabled();
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(article.querySelector("[data-compare]")).toBeNull();
+    expect(shown(article)).not.toBeNull();
+    expect(toolbar().queryByRole("group", { name: "Compare mode" })).toBeNull();
+  });
+
+  it("Grid shows a split thumbnail with a B/A mark for a scenario with a pair", async () => {
+    renderReview(`${BASE}?mode=grid`, paired);
+    const list = await screen.findByRole("list", { name: "All scenarios" });
+    const tile = list.querySelector('[data-scenario="s1-pass"]')!;
+    const split = tile.querySelector('[data-slot="split-thumb"]');
+    expect(split).not.toBeNull();
+    expect(split).toHaveTextContent("B/A");
+    expect(tile.querySelectorAll('[data-slot="split-thumb"] img')).toHaveLength(2);
+    expect(list.querySelector('[data-scenario="s2-fail"] [data-slot="split-thumb"]')).toBeNull();
+  });
+
+  it("a run without a mode or captures looks as before: no compare switch and no mode chip", async () => {
+    renderReview(`${BASE}/s1-pass`);
+    const article = await screen.findByRole("article", { name: "Happy path" });
+    expect(article.querySelector("[data-compare]")).toBeNull();
+    expect(toolbar().queryByRole("group", { name: "Compare mode" })).toBeNull();
+    expect(document.querySelector('[data-slot="run-mode"]')).toBeNull();
   });
 });

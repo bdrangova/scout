@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { TEST_RUN_INDEX_FILE, TestRunIndexSchema, parseRunRef } from '@scout/shared'
+import { TEST_RUN_INDEX_FILE, TestRunIndexSchema, parseRunRef, stepCaptureRefs } from '@scout/shared'
 import type { Panel, Scenario, TestRunDetail, TestRunIndex, TestRunManifest } from '@scout/shared'
 import { errorMessage, formatZodError, invalidStoreFile } from '../errors.ts'
 import { FileCache } from './cache.ts'
@@ -127,7 +127,7 @@ function panelRefs(panel: Panel): string[] {
 
 function scenarioEvidenceRefs(scenario: Scenario): string[] {
   const { videos, screenshots, data } = scenario.evidence
-  return [...videos, ...screenshots, ...data].map((item) => item.path)
+  return [...videos, ...screenshots, ...data].map((item) => item.path).concat(stepCaptureRefs(scenario.steps))
 }
 
 /** Every ref the index names, in no particular order and not normalised. */
@@ -167,7 +167,7 @@ export type RefStat = { size: number } | null
  */
 export function scenarioFingerprint(scenario: Scenario, statsByRef: ReadonlyMap<string, RefStat>): string {
   const { videos, screenshots, data } = scenario.evidence
-  const sized = [...videos, ...screenshots, ...data].map((item) => normalizeRef(item.path) ?? item.path)
+  const sized = [...[...videos, ...screenshots, ...data].map((item) => item.path), ...stepCaptureRefs(scenario.steps)].map((ref) => normalizeRef(ref) ?? ref)
   const evidence = sized.map((ref) => `${ref}\t${statsByRef.get(ref)?.size ?? 'missing'}`).sort()
   const steps = JSON.stringify(scenario.steps ?? null)
   const text = [...evidence, `steps\t${steps}`, `markdown\t${scenario.stepsMarkdown ?? ''}`, `status\t${scenario.status}`].join('\n')

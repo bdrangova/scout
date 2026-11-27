@@ -10,19 +10,22 @@ function prNumber(detail: SessionDetail): number | null {
   return detail.pr?.number ?? detail.prReview?.pr.number ?? (fromUrl ? Number(fromUrl) : null)
 }
 
-/** The browser tab title of an open session: `scout: dev <title>`, `scout: test <title>`, `scout: pr #<number>`. */
+/** The browser tab title of an open session: `scout: development <title>`, `scout: test run <title>`, `scout: PR review #<number>`. */
 export function sessionTabTitle(detail: SessionDetail): string {
-  if (detail.kind === 'test-run') return `${BASE_TITLE}: test ${detail.manifest.title}`
+  if (detail.kind === 'test-run') return `${BASE_TITLE}: test run ${detail.manifest.title}`
   if (detail.manifest.kind === 'pr-review') {
     const number = prNumber(detail)
-    return `${BASE_TITLE}: pr ${number === null ? detail.manifest.title : `#${number}`}`
+    return `${BASE_TITLE}: PR review ${number === null ? detail.manifest.title : `#${number}`}`
   }
-  return `${BASE_TITLE}: dev ${detail.manifest.title}`
+  return `${BASE_TITLE}: development ${detail.manifest.title}`
 }
 
-/** The browser tab title of a worktree: `scout: wt <name>`. */
-export function worktreeTabTitle(name: string): string {
-  return `${BASE_TITLE}: wt ${name}`
+/** The browser tab titles of the two list pages. */
+export const PAGE_TAB_TITLE = { work: `${BASE_TITLE}: work`, inbox: `${BASE_TITLE}: inbox` } as const
+
+/** The browser tab title of a work item: `scout: work item <name>`. */
+export function workItemTabTitle(name: string): string {
+  return `${BASE_TITLE}: work item ${name}`
 }
 
 /** Sets the browser tab title while mounted (plain `scout` while `title` is null), and puts `scout` back on unmount. */

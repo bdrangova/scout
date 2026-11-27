@@ -1,5 +1,5 @@
 import { MessageSquare } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import { Textarea } from '@/components/ui/textarea'
@@ -21,6 +21,13 @@ export interface CommentBoxProps {
    * pending reject, and folds back after a submit or an Escape on an empty draft.
    */
   collapsible?: boolean
+  /**
+   * With `collapsible`: show nothing while folded (the card has its own Comment button and `C` key
+   * to open the box) instead of the one-line row.
+   */
+  hideWhenFolded?: boolean
+  /** Shown above the box while it is open (e.g. a comment-kind picker). */
+  above?: ReactNode
   placeholder?: string
   /** Controlled draft, so the card can send it along with an approve or reject. */
   draft?: string
@@ -36,6 +43,8 @@ export function CommentBox({
   onCancel,
   focusToken = 0,
   collapsible = false,
+  hideWhenFolded = false,
+  above,
   placeholder = 'Leave a comment…',
   draft: controlledDraft,
   onDraftChange,
@@ -94,6 +103,7 @@ export function CommentBox({
   }
 
   if (!expanded) {
+    if (hideWhenFolded) return null
     return (
       <button
         type="button"
@@ -115,6 +125,7 @@ export function CommentBox({
 
   return (
     <div className={cn('flex flex-col gap-2', className)} data-slot="comment-box">
+      {above}
       <label htmlFor={id} className={cn('text-[13px] font-bold', pendingReject ? 'text-red' : 'text-ink')}>
         {label}
       </label>
@@ -134,7 +145,7 @@ export function CommentBox({
             <Kbd>⌘</Kbd>
             <Kbd>↵</Kbd>
           </KbdGroup>{' '}
-          to submit{pendingReject || onCancel ? ' · Esc to cancel' : ''}
+          to add{pendingReject || onCancel ? ' · Esc to cancel' : ''}
         </span>
         <div className="ml-auto flex items-center gap-2">
           {(pendingReject || onCancel) && (

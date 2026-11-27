@@ -175,6 +175,7 @@ export function sessionSummary(manifest: CodeReviewManifest, state: ReviewState,
     lastSend: state.review?.sent ?? null,
     journalCount: journalCount(state.journal ?? null),
     ...prFields(state),
+    ...(manifest.kind === 'pr-review' && report ? { prReview: { findings: report.findings.length, author: report.overview?.author ?? null } } : {}),
   }
 }
 
@@ -199,6 +200,7 @@ export function testRunSummary(manifest: TestRunManifest, state: ReviewState, de
     createdAt: manifest.createdAt,
     updatedAt: latestUpdatedAt(manifest, state, detail.index.updatedAt),
     run: { repo: manifest.run.repo, feature: manifest.run.feature, area: manifest.run.area },
+    ...(detail.index.mode === undefined ? {} : { mode: detail.index.mode }),
     tickets: manifest.tickets,
     status: testRunStatus(state, detail),
     counts,

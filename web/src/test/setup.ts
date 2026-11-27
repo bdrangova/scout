@@ -9,4 +9,6 @@ afterEach(() => {
   // The PR list is cached across visits; each test starts without it.
   clearAssignedPrsCache()
   clearAsyncCache()
+  // View choices are remembered in localStorage (Changes, Spec, Evidence, Review, Findings); each test starts with none.
+  window.localStorage.clear()
 })

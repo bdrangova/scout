@@ -25,6 +25,14 @@ describe('CommentBox', () => {
     expect(screen.getByRole('button', { name: 'Comment' })).toBeDisabled()
   })
 
+  it('with hideWhenFolded shows nothing while folded, then the box on a focus request, a pending reject or a draft', () => {
+    const { rerenderWith } = renderBox({ hideWhenFolded: true })
+    expect(screen.queryByRole('button', { name: LABEL })).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    rerenderWith({ hideWhenFolded: true, focusToken: 1 })
+    expect(screen.getByRole('textbox', { name: LABEL })).toBeInTheDocument()
+  })
+
   it('asks for a comment, not a change, and keeps a controlled draft open', async () => {
     const onDraftChange = vi.fn()
     const { rerenderWith } = renderBox()

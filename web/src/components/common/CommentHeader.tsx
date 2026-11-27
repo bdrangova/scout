@@ -18,12 +18,12 @@ interface CommentHeaderProps {
 
 /**
  * The one header row every comment shares (Scout's notes, the reviewer's own, GitHub's): caret, avatar and title
- * (all three fold the comment), the badges, then the actions on the right.
+ * (all three fold the comment), the badges, then the actions on the right (on their own line when the column is too narrow for both).
  */
 export function CommentHeader({ collapsed, onToggle, avatar, title, label, badges, preview, actions }: CommentHeaderProps) {
   const Chevron = collapsed ? ChevronRight : ChevronDown
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
       <button
         type="button"
         aria-expanded={!collapsed}
@@ -43,7 +43,7 @@ export function CommentHeader({ collapsed, onToggle, avatar, title, label, badge
       ) : (
         <span className="flex-1" />
       )}
-      {actions && <span className="flex shrink-0 items-center gap-0.5">{actions}</span>}
+      {actions && <span className="ml-auto flex shrink-0 items-center gap-0.5">{actions}</span>}
     </div>
   )
 }

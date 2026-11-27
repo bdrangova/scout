@@ -1,10 +1,9 @@
 import { ChevronLeft, ExternalLink, Trash2 } from 'lucide-react'
-import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import type { PendingPrReviewDetail } from '@scout/shared'
 import { BranchPair } from '@/components/common/BranchRef'
 import { CopyButton } from '@/components/common/CopyButton'
-import { ShortcutHelp } from '@/components/common/ShortcutHelp'
+import { NotFoundState } from '@/components/common/NotFoundState'
 import { ErrorState, LoadingState } from '@/components/sessions/SessionListStates'
 import { SessionsBar } from '@/components/sessions/SessionsBar'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -13,28 +12,19 @@ import { Tag } from '@/components/ui/tag'
 import { ApiRequestError, apiGet } from '@/lib/api'
 import { fetchPendingPr, publishPrReviewCommand, removePendingPr } from '@/lib/github'
 import { useAsync } from '@/lib/hooks'
-import { otherKindRoute, repoName } from '@/lib/paths'
+import { PAGE_TAB_TITLE, useDocumentTitle } from '@/lib/document-title'
+import { INBOX_ROUTE, otherKindRoute, repoName } from '@/lib/paths'
 import { desktopDeepLink } from '@/lib/runs'
 import { useHotkeys } from '@/lib/useHotkeys'
 import { useStoreEvents } from '@/lib/useStoreEvents'
 
-const BACK_ROUTE = '/pr?tab=active'
-
-function NotFound() {
-  return (
-    <Panel className="items-center gap-2 border-dashed px-6 py-14 text-center">
-      <p className="m-0 text-base font-bold">This PR review isn't here any more</p>
-      <p className="m-0 text-[13px] text-ink-muted">It may have been removed.</p>
-      <Link to={BACK_ROUTE} className={buttonVariants({ size: 'sm' })}>Back to active sessions</Link>
-    </Panel>
-  )
-}
+const BACK_ROUTE = INBOX_ROUTE
 
 /** The placeholder is gone: when a session now has its id it was claimed by `scout-pr-review`, so go there. */
 function Claimed({ id }: { id: string }) {
   const session = useAsync(`pr-pending-claimed:${id}`, () => apiGet<unknown>(`/sessions/${encodeURIComponent(id)}`))
   if (session.data !== null) return <Navigate to={`/s/${encodeURIComponent(id)}`} replace />
-  return session.loading ? <LoadingState label="Looking for the session…" /> : <NotFound />
+  return session.loading ? <LoadingState label="Looking for the session…" /> : <NotFoundState title="This PR review isn't here any more" backTo={BACK_ROUTE} backLabel="Inbox" />
 }
 
 function ReviewPanel({ detail }: { detail: PendingPrReviewDetail }) {
@@ -92,9 +82,9 @@ function Detail({ detail, onRemove }: { detail: PendingPrReviewDetail; onRemove:
 export function PendingPrPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
-  const [helpOpen, setHelpOpen] = useState(false)
   const state = useAsync(`pr-pending:${id}`, () => fetchPendingPr(id))
-  useHotkeys({ toggleKind: () => navigate(otherKindRoute('pr-review')) })
+  useDocumentTitle(PAGE_TAB_TITLE.inbox)
+  useHotkeys({ toggleKind: () => navigate(otherKindRoute('inbox')) })
   useStoreEvents({
     'pr-pending.updated': state.reload,
     'session.added': (event) => {
@@ -105,10 +95,10 @@ export function PendingPrPage() {
 
   return (
     <div data-page="pending-pr" className="flex min-h-screen flex-col">
-      <SessionsBar kind="pr-review" onHelp={() => setHelpOpen((open) => !open)} />
+      <SessionsBar />
       <main className="flex flex-1 flex-col px-6 pt-7 pb-14">
         <div className="mx-auto flex w-full max-w-[1300px] flex-col gap-[18px]">
-          <Link to={BACK_ROUTE} className="inline-flex w-fit items-center gap-1 text-[13px] font-semibold text-ink-muted hover:text-ink"><ChevronLeft aria-hidden className="size-4" />Active sessions</Link>
+          <Link to={BACK_ROUTE} className="inline-flex w-fit items-center gap-1 text-[13px] font-semibold text-ink-muted hover:text-ink"><ChevronLeft aria-hidden className="size-4" />Inbox</Link>
           {missing ? (
             <Claimed id={id} />
           ) : state.error ? (
@@ -120,7 +110,6 @@ export function PendingPrPage() {
           )}
         </div>
       </main>
-      <ShortcutHelp open={helpOpen} onOpenChange={setHelpOpen} />
     </div>
   )
 }

@@ -23,7 +23,7 @@ export function BlueprintStaleNotice({ sessionId, type, ungrouped, gone }: Bluep
       <Button size="sm" className="h-6" onClick={copy} title="Copy the command that asks the agent to group again">
         {copied ? 'Copied' : 'Regroup'}
       </Button>
-      {failed && <span className="font-medium text-ink-muted">Could not copy; the command is /scout-blueprint-groups {sessionId} {type}</span>}
+      {failed && <span className="font-medium text-ink-muted">Could not copy; the command is /scout-development-review groups {sessionId} {type}</span>}
     </div>
   )
 }

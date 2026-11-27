@@ -21,7 +21,7 @@ interface JournalEntryCardProps {
   onSubmitReply: (entry: JournalEntry, body: string) => void
 }
 
-/** One note on the Journal page: kind, title, body, alternatives, where it sits and a Reply. */
+/** One note in the Agent notes document of Spec: kind, title, body, alternatives, where it sits and a Reply. */
 export function JournalEntryCard({ entry, fileLinked, onOpenFile, replacement, onShowEntry, replying, onReply, onCancelReply, onSubmitReply }: JournalEntryCardProps) {
   const superseded = entry.supersededBy !== undefined
   const line = entryAnchorLabel(entry)

@@ -6,6 +6,10 @@ import type { GhRunner } from './gh.ts'
 import { prKey } from './pr-url.ts'
 
 export const ASSIGNED_CACHE_MS = 60_000
+/** How often one repo's list is asked for before a failure on GitHub's side is reported. */
+const LIST_TRIES = 3
+/** GitHub's own hiccups (a gateway error, a timeout), worth another try; a 404 or a sign-in problem is not. */
+const TRANSIENT_RE = /HTTP 50[0234]|Bad Gateway|Gateway Time-?out|Service Unavailable|timed? ?out|ECONNRESET|EAI_AGAIN/i
 
 const LIST_FIELDS = 'number,title,url,author,isDraft,createdAt,updatedAt,headRefName,baseRefName,additions,deletions,changedFiles,reviewRequests,latestReviews'
 
@@ -115,10 +119,14 @@ interface Cached {
 export class AssignedPrs {
   private viewer: string | null = null
   private cached: Cached | null = null
+  /** Each repo's last good list: shown (with the error) when GitHub fails for a moment, so the lists do not go empty. */
+  private readonly lastGood = new Map<string, BasePr[]>()
 
   constructor(
     private readonly gh: GhRunner,
     private readonly now: () => number = Date.now,
+    /** The pause before a retry of a call GitHub failed on its side (grows with each try). */
+    private readonly retryDelayMs = 600,
   ) {}
 
   /** The signed-in login; throws `GhCommandError` when gh is missing or signed out. */
@@ -142,8 +150,8 @@ export class AssignedPrs {
       return this.withSessions(this.cached.value, sessionFor)
     }
     const value = await this.build(settings)
-    // A problem is cheap to recompute and fixable at once (sign in, add a repo): never cache it.
-    this.cached = value.problem === null ? { key, at: this.now(), value } : null
+    // A problem is cheap to recompute and fixable at once (sign in, add a repo): never cache it. Nor an answer a repo failed in: the next load asks again.
+    this.cached = value.problem === null && value.errors.length === 0 ? { key, at: this.now(), value } : null
     return this.withSessions(value, sessionFor)
   }
 
@@ -177,11 +185,8 @@ export class AssignedPrs {
     const errors: AssignedPrsResponse['errors'] = []
     const seen = new Set<string>()
     for (const result of settled) {
-      if (!result.ok) {
-        errors.push({ repo: result.repo, error: result.error })
-        continue
-      }
-      for (const pr of result.prs) {
+      if (!result.ok) errors.push({ repo: result.repo, error: result.error })
+      for (const pr of result.ok ? result.prs : (this.lastGood.get(result.repo) ?? [])) {
         const id = prKey(pr.url) ?? pr.url
         if (!seen.has(id)) {
           seen.add(id)
@@ -192,14 +197,22 @@ export class AssignedPrs {
     return { viewer, fetchedAt, problem: null, ...groupAssigned(prs, viewer, settings), errors }
   }
 
+  /** One repo's open PRs. GitHub now and then answers 502/503/504 for this heavy query: tried up to three times before it counts as failed. */
   private async listRepo(repo: string): Promise<{ ok: true; prs: BasePr[] } | { ok: false; repo: string; error: string }> {
-    try {
-      const out = await this.gh(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', '100', '--json', LIST_FIELDS], process.cwd())
-      const raw = z.array(GhPrSchema).parse(JSON.parse(out))
-      return { ok: true, prs: raw.map((pr) => toBasePr(repo, pr)) }
-    } catch (err) {
-      const message = err instanceof GhCommandError ? err.stderr.trim() || err.message : errorMessage(err)
-      return { ok: false, repo, error: message }
+    let message = ''
+    for (let attempt = 0; attempt < LIST_TRIES; attempt += 1) {
+      if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, this.retryDelayMs * attempt))
+      try {
+        const out = await this.gh(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', '100', '--json', LIST_FIELDS], process.cwd())
+        const raw = z.array(GhPrSchema).parse(JSON.parse(out))
+        const prs = raw.map((pr) => toBasePr(repo, pr))
+        this.lastGood.set(repo, prs)
+        return { ok: true, prs }
+      } catch (err) {
+        message = err instanceof GhCommandError ? err.stderr.trim() || err.message : errorMessage(err)
+        if (!TRANSIENT_RE.test(message)) break
+      }
     }
+    return { ok: false, repo, error: message }
   }
 }

@@ -43,11 +43,9 @@ export function sendReview(sessionId: string, decision: Decision): Promise<SendR
   return apiPost<SendResponse>(`${sessionPath(sessionId)}/review/send`, { decision })
 }
 
-/** The slash command that applies sent feedback: `/scout-apply-review` for a code review, `/scout-apply-test-review` for a test run. */
-export type ReviewCommand = '/scout-apply-review' | '/scout-apply-test-review'
-
-export function applyReviewCommand(sessionId: string, command: ReviewCommand = '/scout-apply-review'): string {
-  return `${command} ${sessionId}`
+/** The slash command that applies sent feedback; it reads the session's kind (code review, test run) itself. */
+export function applyReviewCommand(sessionId: string): string {
+  return `/scout-apply-review ${sessionId}`
 }
 
 /** Claude Desktop deep link that opens a new session in `folder` (the agent's working directory) with `prompt` prefilled; Desktop asks for confirmation before sending it. */
@@ -56,8 +54,8 @@ export function desktopDeepLink(folder: string, prompt: string): string {
 }
 
 /** The deep link with the apply command prefilled. */
-export function desktopNewSessionUrl(repoPath: string, sessionId: string, command: ReviewCommand = '/scout-apply-review'): string {
-  return desktopDeepLink(repoPath, applyReviewCommand(sessionId, command))
+export function desktopNewSessionUrl(repoPath: string, sessionId: string): string {
+  return desktopDeepLink(repoPath, applyReviewCommand(sessionId))
 }
 
 /** `error` (and `reason` when the server gives one) of a failed request, or the plain message. */
