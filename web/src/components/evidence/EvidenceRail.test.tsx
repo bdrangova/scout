@@ -80,4 +80,15 @@ describe('Evidence in the session rail', () => {
     fireEvent.keyDown(window, { key: 'ArrowRight' })
     expect(await screen.findByText('2 / 2')).toBeInTheDocument()
   })
+
+  it('the Images filter leaves only the images in the rail, and the heading says how many of all', async () => {
+    renderShell(PATH, { page: PAGE })
+    const rail = screen.getByRole('complementary', { name: 'Session panel' })
+    await within(rail).findByRole('list', { name: 'Evidence items' })
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Images/ }))
+    const list = within(rail).getByRole('list', { name: 'Evidence items' })
+    expect(within(list).getAllByRole('button')).toHaveLength(1)
+    expect(within(list).getByRole('button', { name: 'trial-bar.png (image)' })).toBeInTheDocument()
+    expect(within(rail).getByText('1 of 2')).toBeInTheDocument()
+  })
 })

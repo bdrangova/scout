@@ -9,6 +9,9 @@ import { PageHeader } from '@/components/common/PageHeader'
 import { EmbeddedRun } from '@/components/evidence/EmbeddedRun'
 import { EvidenceFull } from '@/components/evidence/EvidenceFull'
 import { EvidenceGrid } from '@/components/evidence/EvidenceGrid'
+import { EvidenceMediaSwitch } from '@/components/evidence/EvidenceMediaSwitch'
+import { evidenceCounts } from '@/components/evidence/evidence-counts'
+import { matchesMedia, mediaOf, mediaParams, type EvidenceMedia } from '@/components/evidence/evidence-media'
 import { EvidenceNav } from '@/components/evidence/EvidenceNav'
 import { EvidenceRail } from '@/components/evidence/EvidenceRail'
 import { SpecViewSwitch } from '@/components/spec/SpecViewSwitch'
@@ -88,8 +91,13 @@ function CapturesPage({ items, runs }: { items: readonly EvidenceItem[]; runs: N
   const [commentToken, bumpComment] = useReducer((count: number) => count + 1, 0)
   const view = viewOf(searchParams, 'evidence', sessionId)
   const urlPath = params['*'] ?? ''
-  const current = items.find((item) => item.path === urlPath)
-  const index = Math.max(0, items.findIndex((item) => item.path === current?.path))
+  const { images, videos } = evidenceCounts(items)
+  // The filter only shows when there is something to choose between; a stale `?media=` with one kind left falls back to all.
+  const mixed = images > 0 && videos > 0
+  const media = mixed ? mediaOf(searchParams) : 'all'
+  const visible = media === 'all' ? items : items.filter((item) => matchesMedia(item, media))
+  const current = visible.find((item) => item.path === urlPath)
+  const index = Math.max(0, visible.findIndex((item) => item.path === current?.path))
 
   function show(next: SpecView, path = current?.path ?? '') {
     rememberView('evidence', sessionId, next)
@@ -97,8 +105,13 @@ function CapturesPage({ items, runs }: { items: readonly EvidenceItem[]; runs: N
   }
   const open = (path: string) => show('full', path)
   const step = (delta: number) => {
-    const next = items[index + delta]
+    const next = visible[index + delta]
     if (next) show('full', next.path)
+  }
+  /** Keep the item on show when it passes the new filter, else go to the first that does. */
+  function filter(next: EvidenceMedia) {
+    const keep = current && matchesMedia(current, next) ? current : items.find((item) => matchesMedia(item, next))
+    navigate({ pathname: evidenceRoute(sessionId, keep?.path ?? ''), search: searchString(mediaParams(searchParams, next)) }, { replace: true })
   }
 
   useHotkeys({
@@ -107,7 +120,7 @@ function CapturesPage({ items, runs }: { items: readonly EvidenceItem[]; runs: N
     ...(view === 'full' ? { prev: () => step(-1), next: () => step(1), comment: bumpComment } : {}),
   })
 
-  const first = items[0]
+  const first = visible[0]
   if (!first) {
     return (
       <main className={COLUMN}>
@@ -131,12 +144,13 @@ function CapturesPage({ items, runs }: { items: readonly EvidenceItem[]; runs: N
   return (
     <main className="flex h-[calc(100dvh-var(--shell-h))] min-w-0 flex-col" data-view={view}>
       {redirect}
-      <EvidenceRail items={items} runs={runs} sessionId={sessionId} currentPath={view === 'full' ? shown.path : ''} onSelect={open} onSelectRun={toRun} />
+      <EvidenceRail items={items} shown={visible} runs={runs} sessionId={sessionId} currentPath={view === 'full' ? shown.path : ''} onSelect={open} onSelectRun={toRun} />
       <PageToolbar aria-label="Evidence" data-slot="evidence-toolbar">
         <SpecViewSwitch view={view} onChange={(next) => show(next)} label="Evidence view" />
+        {mixed && <EvidenceMediaSwitch media={media} counts={{ all: items.length, images, videos }} onChange={filter} />}
         {view === 'full' && (
           <>
-            <EvidenceNav index={index} total={items.length} onGo={step} />
+            <EvidenceNav index={index} total={visible.length} onGo={step} />
             <Button size="sm" className="ml-auto" title="Comment" shortcut="C" onClick={bumpComment}>
               <MessageSquare aria-hidden />
               Comment
@@ -148,7 +162,7 @@ function CapturesPage({ items, runs }: { items: readonly EvidenceItem[]; runs: N
       {redirect !== null ? <div className="min-h-0 flex-1" /> : view === 'grid' ? (
         <ViewFade view="grid" className="scroll-stable min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-[1400px] px-4 py-4 md:px-6">
-            <EvidenceGrid items={items} sessionId={sessionId} onOpen={open} />
+            <EvidenceGrid items={visible} sessionId={sessionId} onOpen={open} />
           </div>
         </ViewFade>
       ) : (

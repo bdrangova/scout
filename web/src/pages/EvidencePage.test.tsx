@@ -170,6 +170,25 @@ describe('EvidencePage', () => {
     expect(await screen.findByRole('article', { name: E2?.caption })).toBeInTheDocument()
   })
 
+  it('the media filter narrows the rail, the grid and previous/next to one kind, and keeps it in the URL', async () => {
+    renderEvidence(`/s/${SESSION_ID}/evidence/trial-bar.png`)
+    await screen.findByRole('article', { name: E1?.caption })
+    const toolbar = screen.getByRole('toolbar', { name: 'Evidence' })
+    const user = userEvent.setup()
+    // The image on show does not pass "Videos": the page moves to the first video.
+    await user.click(within(toolbar).getByRole('button', { name: /^Videos/ }))
+    expect(await screen.findByRole('article', { name: E2?.caption })).toBeInTheDocument()
+    expect(screen.getByTestId('location')).toHaveTextContent(`/s/${SESSION_ID}/evidence/dismiss.webm?media=videos`)
+    expect(within(toolbar).getByText('1 / 1')).toBeInTheDocument()
+    fireEvent.keyDown(window, { key: 'g' })
+    const grid = await screen.findByRole('list', { name: 'All evidence' })
+    expect(within(grid).getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.getByTestId('location')).toHaveTextContent('media=videos')
+    await user.click(within(toolbar).getByRole('button', { name: /^All/ }))
+    await waitFor(() => expect(within(screen.getByRole('list', { name: 'All evidence' })).getAllByRole('listitem')).toHaveLength(2))
+    expect(screen.getByTestId('location')).not.toHaveTextContent('media=')
+  })
+
   it('shows the empty state when the evidence folder has nothing', async () => {
     mockReviewApi(reviewResponseFixture())
     render(
