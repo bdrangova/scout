@@ -91,8 +91,8 @@ export function WorkPage() {
                     </p>
                   )}
                   <ul aria-label="Work" className="m-0 flex list-none flex-col gap-3 p-0">
-                    {visible.map((row) => <WorkListRow key={row.key} row={row} />)}
-                    {visible.length === 0 && <ListNote>{searching ? 'No work matches your search.' : filter === 'needs-me' ? 'Nothing needs you right now.' : filter === 'development' ? 'No development work yet.' : filter === 'tests' ? 'No test runs yet.' : filter === 'pr-reviews' ? 'No PR reviews yet.' : 'No work yet.'}</ListNote>}
+                    {visible.map((row) => <WorkListRow key={row.key} row={row} onDisposed={work.refresh} />)}
+                    {visible.length === 0 && <ListNote>{searching ? 'No work matches your search.' : filter === 'needs-me' ? 'Nothing needs you right now.' : filter === 'development' ? 'No development work yet.' : filter === 'tests' ? 'No test runs yet.' : filter === 'pr-reviews' ? 'No PR reviews yet.' : filter === 'merged' ? 'No merged work. Merged PRs show here, ready to clean up.' : 'No work yet.'}</ListNote>}
                   </ul>
                 </>
               )}

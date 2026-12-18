@@ -8,6 +8,7 @@ import { readSettings } from '../settings.ts'
 import type { Store } from '../store/index.ts'
 import { discoverWorktrees, worktreeId } from './discover.ts'
 import type { FoundWorktree } from './discover.ts'
+import { branchPrs, type BranchPr } from '../github/branch-prs.ts'
 import { runningApps } from './running-apps.ts'
 import { defaultBranchOf, summarizeWorktree } from './summary.ts'
 import type { WorktreeBase } from './summary.ts'
@@ -65,12 +66,19 @@ async function sessionsByCwd(store: Store): Promise<Map<string, LinkedSession[]>
   return result
 }
 
-function withSessions(base: WorktreeBase, linked: LinkedSession[]): WorktreeDetail {
+/** GitHub's own PR of the branch (fresh state) without the head sha the summary does not carry. */
+function summaryOf(pr: BranchPr | null): WorktreeDetail['pr'] {
+  if (pr === null) return null
+  const { headSha: _headSha, ...summary } = pr
+  return summary
+}
+
+function withSessions(base: WorktreeBase, linked: LinkedSession[], branchPr: BranchPr | null = null): WorktreeDetail {
   const sessions = { 'code-review': 0, 'pr-review': 0, 'test-run': 0 }
   for (const { kind } of linked) sessions[kind] += 1
   const linkedSessions = linked.flatMap(({ item }) => (item && isListed(item) ? [item] : []))
-  const pr = linkedSessions.flatMap((item) => (item.kind === 'test-run' ? [] : item.pr ? [item.pr] : []))[0] ?? null
-  return { ...base, pr, sessions, sessionIds: linked.map(({ id }) => id), linkedSessions }
+  const sessionPr = linkedSessions.flatMap((item) => (item.kind === 'test-run' ? [] : item.pr ? [item.pr] : []))[0] ?? null
+  return { ...base, pr: summaryOf(branchPr) ?? sessionPr, sessions, sessionIds: linked.map(({ id }) => id), linkedSessions }
 }
 
 type CheckoutFields = Omit<MainCheckout, 'defaultBranch' | 'onDefaultBranch'> & { mainRepo: string | null }
@@ -85,14 +93,14 @@ async function checkoutFields(found: FoundWorktree, overlayRoot: string, linked:
     // A folder inside some other repository (a test run's plain folder) is not a checkout of its own.
     const top = await gitTry(found.path, ['rev-parse', '--show-toplevel'])
     if (top === null || (await realPosix(top.trim())) !== found.path) throw new Error('not the top level of a checkout')
-    const summary = await summarizeWorktree(found, overlayRoot, runningApps, { app: false, stats: !light })
-    const { path: p, name, branch, ticket, baseRef, ahead, behind, uncommitted, mainRepo } = summary
+    const summary = await summarizeWorktree(found, overlayRoot, runningApps, { stats: !light })
+    const { path: p, name, branch, ticket, baseRef, ahead, behind, uncommitted, mainRepo, appUrl } = summary
     const fromSession = light ? linked.flatMap(({ item }) => (item && isListed(item) && 'stats' in item ? [item.stats] : []))[0] : undefined
     const stats = fromSession ? { files: fromSession.files, additions: fromSession.additions, deletions: fromSession.deletions } : summary.stats
-    return { path: p, name, branch, ticket, baseRef, ahead, behind, stats, uncommitted, sessionIds, mainRepo }
+    return { path: p, name, branch, ticket, baseRef, ahead, behind, stats, uncommitted, appUrl, sessionIds, mainRepo }
   } catch {
     const name = path.posix.basename(found.path) || found.path
-    return { path: found.path, name, branch: null, ticket: null, baseRef: null, ahead: null, behind: null, stats: { files: 0, additions: 0, deletions: 0 }, uncommitted: 0, sessionIds, mainRepo: null }
+    return { path: found.path, name, branch: null, ticket: null, baseRef: null, ahead: null, behind: null, stats: { files: 0, additions: 0, deletions: 0 }, uncommitted: 0, appUrl: null, sessionIds, mainRepo: null }
   }
 }
 
@@ -103,7 +111,8 @@ export async function loadWorktrees(home: string, store: Store): Promise<{ respo
   const overlayRoot = path.join(home, 'cache', 'objects')
   const settled = await mapLimited(discovery.found, CONCURRENCY, async (found) => {
     try {
-      return { ok: true as const, base: await summarizeWorktree(found, overlayRoot) }
+      const base = await summarizeWorktree(found, overlayRoot)
+      return { ok: true as const, base, pr: await branchPrs.prOf(base.path, base.branch) }
     } catch (err) {
       return { ok: false as const, folder: found.folder, error: `${found.path}: ${errorMessage(err)}` }
     }
@@ -111,7 +120,7 @@ export async function loadWorktrees(home: string, store: Store): Promise<{ respo
   const errors = [...discovery.errors]
   const details: WorktreeDetail[] = []
   for (const result of settled) {
-    if (result.ok) details.push(withSessions(result.base, byCwd.get(result.base.path) ?? []))
+    if (result.ok) details.push(withSessions(result.base, byCwd.get(result.base.path) ?? [], result.pr))
     else errors.push({ folder: result.folder, error: result.error })
   }
   details.sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path))
@@ -147,7 +156,7 @@ export async function worktreeDetail(home: string, store: Store, id: string): Pr
   const found = discovery.found.find((f) => worktreeId(f.path) === id)
   if (!found) throw notFound(`no worktree ${id}`)
   const base = await summarizeWorktree(found, path.join(home, 'cache', 'objects'))
-  return withSessions(base, byCwd.get(base.path) ?? [])
+  return withSessions(base, byCwd.get(base.path) ?? [], await branchPrs.prOf(base.path, base.branch))
 }
 
 /** `git worktree remove` (never `--force`, the branch stays), refused while changes or live sessions would be lost. */

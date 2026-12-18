@@ -155,3 +155,26 @@ describe('filters and search', () => {
     expect(matchesWorkSearch(row, '  ')).toBe(true)
   })
 })
+
+describe('merged work and running apps', () => {
+  const mergedPr = { number: 9, url: 'https://github.com/o/r/pull/9', title: 'Done', state: 'merged' as const, baseRef: 'master', headRef: 'qi-1-trial', updatedAt: '2026-12-01T00:00:00.000Z' }
+
+  it('marks a worktree whose GitHub PR is merged (fresher than the session) and offers it under Merged', () => {
+    const openPr = { ...mergedPr, state: 'open' as const }
+    const worktree = worktreeSummary({ id: 'aaaaaaaaaaaa', name: 'trial', pr: mergedPr, sessionIds: ['dev'], appUrl: 'http://localhost:3000' })
+    const [row] = buildWork(response({ items: [worktree] }), [{ ...dev, pr: openPr }]).rows
+    expect(row?.merged).toBe(true)
+    expect(row?.chips.find((chip) => chip.kind === 'pr')?.text).toBe('PR #9 · merged')
+    expect(row?.appUrl).toBe('http://localhost:3000')
+    expect(row?.worktree).toEqual({ id: 'aaaaaaaaaaaa', name: 'trial' })
+    expect(row && matchesWorkFilter(row, 'merged')).toBe(true)
+  })
+
+  it('leaves open work out of Merged', () => {
+    const [row] = buildWork(response({ items: [worktreeSummary({ id: 'bbbbbbbbbbbb', name: 'wip', pr: null })] }), []).rows
+    expect(row?.merged).toBe(false)
+    expect(row?.appUrl).toBeNull()
+    expect(row && matchesWorkFilter(row, 'merged')).toBe(false)
+  })
+})
+

@@ -5,6 +5,7 @@ import { registerAppStatus } from './commands/app-status.ts'
 import { registerArchive } from './commands/archive.ts'
 import { registerArtifact } from './commands/artifact.ts'
 import { registerCheckpoint } from './commands/checkpoint.ts'
+import { registerDispose } from './commands/dispose.ts'
 import { registerEnv } from './commands/env.ts'
 import { registerPack } from './commands/pack.ts'
 import { registerService } from './commands/service.ts'
@@ -49,6 +50,7 @@ registerAppStatus(program)
 registerCheckpoint(program)
 registerFeedback(program)
 registerResolve(program)
+registerDispose(program)
 registerGroups(program)
 registerJournal(program)
 registerPending(program)

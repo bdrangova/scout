@@ -61,7 +61,7 @@ export const WorktreeSummarySchema = z.object({
   uncommitted: nonNegativeInt,
   /** `http://localhost:<port>` of a web app served by a process running inside the worktree (lowest such port); null when none is. */
   appUrl: z.string().nullable(),
-  /** The PR of the newest linked session that knows one; null when none does. */
+  /** The branch's PR: GitHub's answer when `gh` knows one (fresh state, e.g. merged), else the newest linked session's; null when neither does. */
   pr: PrSummarySchema.nullable(),
   sessions: WorktreeSessionCountsSchema,
   /** Ids of those live sessions (newest first), to match them with `GET /sessions`. */
@@ -84,6 +84,8 @@ const CheckoutGitFields = {
   behind: nonNegativeInt.nullable(),
   stats: z.object({ files: nonNegativeInt, additions: nonNegativeInt, deletions: nonNegativeInt }),
   uncommitted: nonNegativeInt,
+  /** `http://localhost:<port>` of a web app served from inside the checkout; null or absent when none is. */
+  appUrl: z.string().nullable().optional(),
   /** Live, non-archived sessions whose working directory is this checkout (newest first). */
   sessionIds: z.array(z.string()),
 }
@@ -132,3 +134,40 @@ export type WorktreeDetail = z.infer<typeof WorktreeDetailSchema>
  */
 export const WORKTREE_DELETE_REFUSALS = ['dirty', 'sessions'] as const
 export type WorktreeDeleteRefusal = (typeof WORKTREE_DELETE_REFUSALS)[number]
+
+/** Something that stops a dispose: changes that would be lost, or no way to remove the folder. */
+export const DisposeBlockerSchema = z.object({
+  kind: z.enum(['dirty', 'unpushed', 'no-main']),
+  message: z.string(),
+})
+export type DisposeBlocker = z.infer<typeof DisposeBlockerSchema>
+
+/**
+ * `GET /worktrees/:id/dispose`: what disposing the worktree would do. Archive its live sessions (as Done when the PR is merged),
+ * remove the folder (`git worktree remove`, never forced), and delete the local branch only when its PR is merged (never the
+ * GitHub branch). `blockers` empty means it can run; otherwise `instructions` is a ready prompt for Claude to finish the job.
+ */
+export const DisposePlanSchema = z.object({
+  worktreeId: z.string(),
+  name: z.string(),
+  path: z.string(),
+  branch: z.string().nullable(),
+  pr: PrSummarySchema.nullable(),
+  merged: z.boolean(),
+  sessions: z.array(z.object({ id: z.string(), title: z.string() })),
+  uncommitted: nonNegativeInt,
+  /** Commits on HEAD that no remote branch has; null when git can't tell. */
+  unpushed: nonNegativeInt.nullable(),
+  deleteBranch: z.boolean(),
+  blockers: z.array(DisposeBlockerSchema),
+  instructions: z.string(),
+})
+export type DisposePlan = z.infer<typeof DisposePlanSchema>
+
+/** `POST /worktrees/:id/dispose` success; a blocked plan answers 409 with `reason: 'blocked'` (fetch the plan again for the details). */
+export const DisposeResultSchema = z.object({
+  archived: z.array(z.string()),
+  removed: z.boolean(),
+  branchDeleted: z.boolean(),
+})
+export type DisposeResult = z.infer<typeof DisposeResultSchema>

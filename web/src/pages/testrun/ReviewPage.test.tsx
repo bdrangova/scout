@@ -262,6 +262,9 @@ describe("Test run review", () => {
     expect(screen.queryByRole("button", { name: "Incorrect" })).toBeNull();
     await user.click(toolbar().getByRole("button", { name: /^Comment/ }));
     const section = within(screen.getByRole("complementary", { name: "Comments on Empty result" }));
+    // Viewing a screenshot, the composer starts on it: pick the scenario.
+    const onScenario = section.queryByRole("button", { name: "Scenario" });
+    if (onScenario) await user.click(onScenario);
     if (kind !== null)
       await user.click(section.getByRole("button", { name: kind }));
     await user.type(section.getByRole("textbox"), "The banner copy is wrong");
@@ -279,6 +282,20 @@ describe("Test run review", () => {
       body: "The banner copy is wrong",
       kind: "incorrect",
     });
+  });
+
+  it("comments on the screenshot being viewed by default, counts the scenario as reviewed and stays on it", async () => {
+    const api = renderReview(`${BASE}/s2-fail`);
+    const user = userEvent.setup();
+    await screen.findByRole("article", { name: "Empty result" });
+    await user.click(toolbar().getByRole("button", { name: /^Comment/ }));
+    const section = within(screen.getByRole("complementary", { name: "Comments on Empty result" }));
+    await user.type(section.getByRole("textbox"), "Cut off");
+    await user.click(section.getByRole("button", { name: "Comment" }));
+    await waitFor(() => expect(api.puts.at(-1)?.review.comments.length ?? 0).toBeGreaterThan(0));
+    expect(api.puts.at(-1)?.review.comments[0]?.target.kind).toBe("run-file");
+    expect(screen.getByTestId("where")).toHaveTextContent(`${BASE}/s2-fail`);
+    expect(within(sidebar()).getByRole("button", { name: /Empty result.*1 open comment/ })).toBeInTheDocument();
   });
 
   it("stores a comment without a kind when none is picked", async () => {

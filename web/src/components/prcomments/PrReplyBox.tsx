@@ -1,5 +1,5 @@
 import type { PrCommentView, PrReplyKind } from '@scout/shared'
-import { Check, ListChecks, Pencil, Trash2 } from 'lucide-react'
+import { Check, CircleAlert, ListChecks, Pencil, Trash2 } from 'lucide-react'
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { CommentAction, CommentHeader, YouAvatar } from '@/components/common/CommentHeader'
 import { Button } from '@/components/ui/button'
@@ -7,7 +7,8 @@ import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import { Tag } from '@/components/ui/tag'
 import { Textarea } from '@/components/ui/textarea'
 import { formatRelativeTime } from '@/lib/format'
-import { hasReplyBox, isStaleDraft, replyKindFor } from '@/lib/pr-replies'
+import { cn } from '@/lib/utils'
+import { hasReplyBox, hasUnacceptedProposal, isStaleDraft, replyKindFor } from '@/lib/pr-replies'
 import { usePrComments } from '@/state/pr-comments-context'
 import { bodyExcerpt } from './pr-format'
 import { usePrReplyDraft, type ReplySaveStatus } from '@/state/usePrReplyDraft'
@@ -112,7 +113,7 @@ function ReplyEditor({ root, editing, onEditingChange }: { root: PrCommentView; 
   const draft = root.draftReply ?? null
   const kind = draft?.kind ?? replyKindFor(root) ?? 'reply'
   const stale = isStaleDraft(root) || mismatch
-  const isProposal = draft === null && Boolean(root.proposedReply)
+  const isProposal = hasUnacceptedProposal(root)
   const author = root.author.login
   // The text when editing started: Cancel and Escape put it back.
   const originalRef = useRef(value)
@@ -148,9 +149,25 @@ function ReplyEditor({ root, editing, onEditingChange }: { root: PrCommentView; 
     : kind === 'instruction' ? 'Instruction for Claude · sent with your next send' : isProposal ? 'Proposed reply from Claude' : 'Reply to post on GitHub · posted when you send'
   const hint = isProposal ? 'Not queued yet · use it to post it when you send' : null
   return (
-    <div data-pr-reply-box={kind} data-queued={draft !== null && !stale ? '' : undefined} data-stale={stale ? '' : undefined} className="flex flex-col gap-1.5 border-t-fine border-line pt-1.5">
+    <div
+      data-pr-reply-box={kind}
+      data-queued={draft !== null && !stale ? '' : undefined}
+      data-stale={stale ? '' : undefined}
+      data-needs-ok={isProposal ? '' : undefined}
+      className={cn(
+        'flex flex-col gap-1.5 border-t-fine border-line pt-1.5',
+        // Claude's proposal, not accepted yet: tinted so it can't pass for a reply you approved.
+        isProposal && '-mx-1.5 rounded-md border-fine border-l-[3px] border-warn-bd/50 border-l-warn-ic bg-warn-bg/60 px-1.5 pb-1.5',
+      )}
+    >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-xs font-bold">{title}</span>
+        {isProposal && (
+          <Tag size="sm" tone="warn" data-pr-needs-ok>
+            <CircleAlert aria-hidden />
+            Needs your OK
+          </Tag>
+        )}
         {draft !== null && !stale && (
           <Tag size="sm" tone="info" data-pr-queued>
             <ListChecks aria-hidden />

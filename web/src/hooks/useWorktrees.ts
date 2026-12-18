@@ -1,5 +1,5 @@
-import { WorktreeDetailSchema, WorktreeListResponseSchema, type WorktreeDetail, type WorktreeListResponse } from '@scout/shared'
-import { apiDelete, apiGet } from '@/lib/api'
+import { WorktreeDetailSchema, WorktreeListResponseSchema, type DisposePlan, type DisposeResult, type WorktreeDetail, type WorktreeListResponse } from '@scout/shared'
+import { apiGet, apiPost } from '@/lib/api'
 import { useCachedAsync } from '@/lib/hooks'
 import { useStoreEvents } from '@/lib/useStoreEvents'
 import { useRefetchOnFocus } from './useRefetchOnFocus'
@@ -46,7 +46,13 @@ export function fetchWorktree(id: string): Promise<WorktreeDetail> {
   return apiGet<WorktreeDetail>(worktreeApiPath(id))
 }
 
-/** `DELETE /api/worktrees/:id` (204). A refusal is a 409 `ApiRequestError` with `reason` `dirty` or `sessions`. */
-export function deleteWorktree(id: string): Promise<null> {
-  return apiDelete<null>(worktreeApiPath(id))
+
+/** `GET /api/worktrees/:id/dispose`: what disposing the worktree would do, and what blocks it. */
+export function fetchDisposePlan(id: string): Promise<DisposePlan> {
+  return apiGet<DisposePlan>(`${worktreeApiPath(id)}/dispose`)
+}
+
+/** `POST /api/worktrees/:id/dispose`. A blocked plan is a 409 `ApiRequestError` with `reason` `blocked`. */
+export function runDispose(id: string): Promise<DisposeResult> {
+  return apiPost<DisposeResult>(`${worktreeApiPath(id)}/dispose`)
 }

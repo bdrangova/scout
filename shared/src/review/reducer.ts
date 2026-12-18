@@ -171,7 +171,11 @@ export function reviewReducer(state: ReviewState, action: ReviewAction, ctx: Rev
       }
       const next = { ...state, pendingReject, review: touch(review, now, patch) }
       // A comment at a moment of the video: the reviewer is still watching, so the deck stays on the scenario.
-      return action.timestampSec != null ? next : advance(next, ctx, now)
+      if (action.timestampSec != null) return next
+      // A test-run scenario counts as reviewed once commented, but only a verdict moves on: the reviewer may still be
+      // looking at its other screenshots and videos. A comment that completes a pending reject is that verdict.
+      if (target.kind === 'scenario' && state.pendingReject !== target.ref) return next
+      return advance(next, ctx, now)
     }
 
     case 'EDIT_COMMENT': {

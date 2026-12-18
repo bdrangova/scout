@@ -79,61 +79,57 @@ describe('WorktreeDetailPage', () => {
     expect(screen.getByRole('link', { name: 'Trial run' })).toBeInTheDocument()
   })
 
-  it('deletes the worktree and goes back to the list', async () => {
-    stubApi({
-      [`GET /api/worktrees/${ID}`]: () => json(200, { ...BASE, linkedSessions: [] }),
-      [`DELETE /api/worktrees/${ID}`]: () => new Response(null, { status: 204 }),
-    })
-    renderPage()
-    const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Delete worktree' }))
-    await user.click(within(await screen.findByRole('alertdialog', { name: 'Delete worktree?' })).getByRole('button', { name: 'Delete' }))
-    expect(await screen.findByText('Worktree list route')).toBeInTheDocument()
-  })
+  function plan(over: Record<string, unknown> = {}) {
+    return { worktreeId: ID, name: 'trial-bar', path: PATH, branch: 'qi-15472-trial-bar', pr: null, merged: false, sessions: [], uncommitted: 0, unpushed: 0, deleteBranch: false, blockers: [], instructions: '', ...over }
+  }
 
-  it('refuses to delete a worktree with uncommitted changes', async () => {
-    const fetchMock = stubApi({ [`GET /api/worktrees/${ID}`]: () => json(200, { ...BASE, uncommitted: 4, linkedSessions: [] }) })
-    renderPage()
-    const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Delete worktree' }))
-    const dialog = await screen.findByRole('dialog')
-    expect(dialog).toHaveTextContent('4 uncommitted changes')
-    expect(within(dialog).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
-    expect(calls(fetchMock).some((call) => call.startsWith('DELETE'))).toBe(false)
-  })
-
-  it('archives the linked sessions first, then deletes the worktree and goes back to Work', async () => {
-    const detail = { ...BASE, sessions: { 'code-review': 2, 'pr-review': 0, 'test-run': 0 }, linkedSessions: [sessionSummary({ id: 's1', title: 'One' }), sessionSummary({ id: 's2', title: 'Two' })] }
+  it('disposes the worktree after showing what goes, and goes back to Work', async () => {
     const fetchMock = stubApi({
-      [`GET /api/worktrees/${ID}`]: () => json(200, detail),
-      'POST /api/sessions/s1/archive': () => json(200, { id: 's1' }),
-      'POST /api/sessions/s2/archive': () => json(200, { id: 's2' }),
-      [`DELETE /api/worktrees/${ID}`]: () => new Response(null, { status: 204 }),
+      [`GET /api/worktrees/${ID}`]: () => json(200, { ...BASE, linkedSessions: [] }),
+      [`GET /api/worktrees/${ID}/dispose`]: () => json(200, plan({ merged: true, deleteBranch: true, sessions: [{ id: 's1', title: 'One' }] })),
+      [`POST /api/worktrees/${ID}/dispose`]: () => json(200, { archived: ['s1'], removed: true, branchDeleted: true }),
     })
     renderPage()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Delete worktree' }))
-    const archive = await screen.findByRole('alertdialog')
-    expect(archive).toHaveTextContent('Archive them first')
-    await user.click(within(archive).getByRole('button', { name: 'Archive sessions' }))
-    const confirm = await screen.findByRole('alertdialog', { name: 'Delete worktree?' })
-    expect(confirm).toHaveTextContent(PATH)
-    expect(calls(fetchMock)).toEqual(expect.arrayContaining(['POST /api/sessions/s1/archive', 'POST /api/sessions/s2/archive']))
-    await user.click(within(confirm).getByRole('button', { name: 'Delete' }))
+    await user.click(await screen.findByRole('button', { name: 'Dispose' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Dispose this work?' })
+    expect(await within(dialog).findByText('Archive 1 session as Done.')).toBeInTheDocument()
+    expect(dialog).toHaveTextContent('Delete the local branch qi-15472-trial-bar (its PR is merged).')
+    expect(dialog).toHaveTextContent('The branch on GitHub is never touched.')
+    await user.click(within(dialog).getByRole('button', { name: 'Dispose' }))
     expect(await screen.findByText('Worktree list route')).toBeInTheDocument()
+    expect(calls(fetchMock)).toContain(`POST /api/worktrees/${ID}/dispose`)
   })
 
-  it('shows a git refusal in the delete dialog', async () => {
-    stubApi({
-      [`GET /api/worktrees/${ID}`]: () => json(200, { ...BASE, linkedSessions: [] }),
-      [`DELETE /api/worktrees/${ID}`]: () => json(409, { error: 'git refused: worktree is locked', reason: 'git' }),
+  it('shows what blocks a dispose and copies instructions for Claude instead', async () => {
+    const instructions = 'Clean up the finished work in /x.'
+    const fetchMock = stubApi({
+      [`GET /api/worktrees/${ID}`]: () => json(200, { ...BASE, uncommitted: 4, linkedSessions: [] }),
+      [`GET /api/worktrees/${ID}/dispose`]: () => json(200, plan({ uncommitted: 4, blockers: [{ kind: 'dirty', message: '4 uncommitted changes in the worktree.' }], instructions })),
     })
     renderPage()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Delete worktree' }))
-    const dialog = await screen.findByRole('alertdialog')
-    await user.click(within(dialog).getByRole('button', { name: 'Delete' }))
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('git refused: worktree is locked')
+    await user.click(await screen.findByRole('button', { name: 'Dispose' }))
+    const dialog = await screen.findByRole('alertdialog', { name: "Can't dispose yet" })
+    expect(await within(dialog).findByText('4 uncommitted changes in the worktree.')).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Dispose' })).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Copy instructions for Claude' }))
+    expect(await navigator.clipboard.readText()).toBe(instructions)
+    expect(calls(fetchMock).some((call) => call.startsWith('POST'))).toBe(false)
+  })
+
+  it('shows a refusal in the dispose dialog', async () => {
+    stubApi({
+      [`GET /api/worktrees/${ID}`]: () => json(200, { ...BASE, linkedSessions: [] }),
+      [`GET /api/worktrees/${ID}/dispose`]: () => json(200, plan()),
+      [`POST /api/worktrees/${ID}/dispose`]: () => json(409, { error: 'git refused: worktree is locked', reason: 'git' }),
+    })
+    renderPage()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Dispose' }))
+    const dialog = await screen.findByRole('alertdialog', { name: 'Dispose this work?' })
+    await within(dialog).findByText('No sessions to archive.')
+    await user.click(within(dialog).getByRole('button', { name: 'Dispose' }))
+    expect(await within(dialog).findByText('git refused: worktree is locked')).toBeInTheDocument()
   })
 })

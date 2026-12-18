@@ -2,6 +2,7 @@ import { Router } from 'express'
 import type { WorktreeListResponse } from '@scout/shared'
 import type { StoreEventBus } from '../events.ts'
 import type { Store } from '../store/index.ts'
+import { dispose, disposePlan } from '../worktrees/dispose.ts'
 import { deleteWorktree, loadWorktrees, worktreeDetail } from '../worktrees/index.ts'
 
 export function worktreesRouter(home: string, store: Store, bus?: StoreEventBus): Router {
@@ -41,6 +42,14 @@ export function worktreesRouter(home: string, store: Store, bus?: StoreEventBus)
     await deleteWorktree(home, store, req.params.id)
     last = null
     res.status(204).end()
+  })
+  router.get('/worktrees/:id/dispose', async (req, res) => {
+    res.json(await disposePlan(home, store, req.params.id))
+  })
+  router.post('/worktrees/:id/dispose', async (req, res) => {
+    const result = await dispose(home, store, req.params.id)
+    last = null
+    res.json(result)
   })
   return router
 }

@@ -131,6 +131,10 @@ describe('PrReplyBox', () => {
     })
     expect(screen.getByText('Proposed reply from Claude')).toBeInTheDocument()
     expect(screen.getByText(/Not queued yet/)).toBeInTheDocument()
+    // Flagged on the box and on the card until it is used.
+    expect(screen.getByText('Needs your OK')).toBeInTheDocument()
+    expect(screen.getByText('Reply needs your OK')).toBeInTheDocument()
+    expect(document.querySelector('[data-needs-ok]')).not.toBeNull()
     expect(screen.getByRole('textbox', { name: "Reply to maya's comment" })).toHaveValue('Fixed in abc1234.')
     expect(screen.queryByText('Queued')).not.toBeInTheDocument()
     await user.click(screen.getByRole('textbox'))
@@ -206,6 +210,8 @@ describe('PrReplyBox', () => {
     expect(screen.getByText('Reply to post on GitHub · posted when you send')).toBeInTheDocument()
     expect(screen.getByText('Queued')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Use this reply' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Needs your OK')).not.toBeInTheDocument()
+    expect(screen.queryByText('Reply needs your OK')).not.toBeInTheDocument()
   })
 
   it('shows a posted reply read-only with the time', () => {

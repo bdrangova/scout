@@ -97,6 +97,7 @@ export function useWork(): WorkView {
     development: rowCount('development'),
     tests: rowCount('tests'),
     'pr-reviews': rowCount('pr-reviews'),
+    merged: rowCount('merged'),
     archived: archived.length,
   }
 

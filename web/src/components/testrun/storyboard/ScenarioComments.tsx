@@ -38,7 +38,9 @@ export function ScenarioComments({ scenarioId, title, file, composerOpen, onClos
   const { dispatch, commentsFor, draftFor, setDraft } = useReview();
   const actions = useCommentActions();
   const [kind, setKind] = useState<CommentKind | null>(null);
-  const [on, setOn] = useState<"scenario" | "file">("scenario");
+  // Viewing a screenshot or data file, a comment goes on it unless the reviewer picks the scenario.
+  const [choice, setOn] = useState<"scenario" | "file" | null>(null);
+  const on = choice ?? (file !== null ? "file" : "scenario");
   const scenarioTarget = useMemo<CommentTarget>(() => ({ kind: "scenario", ref: scenarioId }), [scenarioId]);
   const fileTarget = useMemo<CommentTarget | null>(() => (file === null ? null : { kind: "run-file", ref: file.ref.path }), [file]);
   const onFile = fileTarget !== null && on === "file" && !pendingReject;

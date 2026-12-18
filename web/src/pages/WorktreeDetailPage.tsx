@@ -1,4 +1,4 @@
-import { ChevronLeft, Trash2 } from 'lucide-react'
+import { ChevronLeft, PackageX } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -13,7 +13,7 @@ import { ErrorState, ListNote, LoadingState } from '@/components/sessions/Sessio
 import { SessionsBar } from '@/components/sessions/SessionsBar'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { NotFoundState } from '@/components/common/NotFoundState'
-import { DeleteWorktreeDialog } from '@/components/worktrees/DeleteWorktreeDialog'
+import { DisposeDialog } from '@/components/worktrees/DisposeDialog'
 import { StartMenu } from '@/components/worktrees/StartMenu'
 import { WorktreeStats } from '@/components/worktrees/WorktreeStats'
 import { useWorktree } from '@/hooks/useWorktrees'
@@ -26,7 +26,7 @@ import { isLiveSummary, type LiveSummary } from '@/lib/session-status'
 import { useHotkeys } from '@/lib/useHotkeys'
 import { cn } from '@/lib/utils'
 
-function Heading({ worktree, onDelete }: { worktree: WorktreeDetail; onDelete: () => void }) {
+function Heading({ worktree, onDispose }: { worktree: WorktreeDetail; onDispose: () => void }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -34,7 +34,7 @@ function Heading({ worktree, onDelete }: { worktree: WorktreeDetail; onDelete: (
         {worktree.ticket && <TicketStrip tickets={[{ key: worktree.ticket, url: null }]} />}
         <div className="ml-auto flex items-center gap-2.5">
           <StartMenu folder={worktree.name} />
-          <Button variant="reject" size="sm" onClick={onDelete}><Trash2 aria-hidden />Delete worktree</Button>
+          <Button variant={worktree.pr?.state === 'merged' ? 'primary' : 'reject'} size="sm" onClick={onDispose} title="Archive its sessions, remove the worktree, delete the local branch when the PR is merged"><PackageX aria-hidden />Dispose</Button>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -55,7 +55,7 @@ export function WorktreeDetailPage() {
   const { id } = useParams()
   const { worktree, busy, error, reload } = useWorktree(id)
   const navigate = useNavigate()
-  const [deleting, setDeleting] = useState(false)
+  const [disposing, setDisposing] = useState(false)
   useDocumentTitle(worktree ? workItemTabTitle(worktree.name) : null)
   useHotkeys({ toggleKind: () => navigate(otherKindRoute('work')) })
 
@@ -99,7 +99,7 @@ export function WorktreeDetailPage() {
             <LoadingState label="Loading work item…" />
           ) : (
             <>
-              <Heading worktree={worktree} onDelete={() => setDeleting(true)} />
+              <Heading worktree={worktree} onDispose={() => setDisposing(true)} />
 
               <section aria-label="Sessions" className="flex flex-col gap-3">
                 <div className="flex items-center gap-3">
@@ -114,7 +114,7 @@ export function WorktreeDetailPage() {
                 </ul>
               </section>
 
-              {deleting && <DeleteWorktreeDialog worktree={worktree} onClose={() => setDeleting(false)} onDeleted={() => navigate(WORK_ROUTE)} />}
+              {disposing && <DisposeDialog worktree={worktree} onClose={() => setDisposing(false)} onDisposed={() => navigate(WORK_ROUTE)} />}
             </>
           )}
         </div>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { ShortcutHelp } from '@/components/common/ShortcutHelp'
 import { hotkeyGroupsFor } from '@/lib/keyboard'
+import { rememberBackTarget } from '@/lib/back-target'
 import { SkillsHelp } from '@/components/common/SkillsHelp'
 import { SettingsDialog } from '@/components/worktrees/SettingsDialog'
 import { useHotkeys } from '@/lib/useHotkeys'
@@ -17,7 +18,8 @@ import { useDock } from './useDock'
  * `W` (sidebar, off a session) and `E` (dock) keys. A session's shell says it owns the shortcut help and `?`, because its keys depend on the kind of session.
  */
 export function AppShell() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  useEffect(() => rememberBackTarget(pathname, search), [pathname, search])
   const inSession = /^\/(s|t)\/[^/]+/.test(pathname)
   const sidebar = useAppSidebar()
   const dock = useDock()

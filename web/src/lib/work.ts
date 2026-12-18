@@ -6,7 +6,7 @@ import { isLiveSummary, statusSourceOf, statusWord, type LiveSummary } from './s
 import { STATUS_TONE, type Tone } from './status-tone'
 
 /** The pills above the Work list. */
-export type WorkFilter = 'all' | 'needs-me' | 'development' | 'tests' | 'pr-reviews' | 'archived'
+export type WorkFilter = 'all' | 'needs-me' | 'development' | 'tests' | 'pr-reviews' | 'merged' | 'archived'
 
 export const WORK_FILTERS: readonly { id: WorkFilter; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -14,6 +14,7 @@ export const WORK_FILTERS: readonly { id: WorkFilter; label: string }[] = [
   { id: 'development', label: 'Development' },
   { id: 'tests', label: 'Test runs' },
   { id: 'pr-reviews', label: 'PR reviews' },
+  { id: 'merged', label: 'Merged' },
   { id: 'archived', label: 'Archived' },
 ]
 
@@ -70,6 +71,12 @@ export interface WorkRow {
   main: { defaultBranch: string | null; onDefaultBranch: boolean } | null
   /** Main checkout rows: the worktree that has the same branch, whose row carries the sessions. */
   alsoInWorktree: { id: string; name: string } | null
+  /** The web app running out of the checkout (`http://localhost:<port>`); null when none is. */
+  appUrl: string | null
+  /** Its PR is merged on GitHub: the work is finished and can be cleaned up. */
+  merged: boolean
+  /** Worktree rows only: the worktree, for Dispose. */
+  worktree: { id: string; name: string } | null
   /** All the lower-case text the search looks in. */
   search: string
 }
@@ -132,6 +139,7 @@ interface Checkout {
   behind: number | null
   stats: { files: number; additions: number; deletions: number }
   uncommitted: number
+  appUrl?: string | null
 }
 
 function statsOf(checkout: Checkout): WorkStats {
@@ -147,7 +155,7 @@ function pickTitleSession(sessions: readonly LiveSummary[]): LiveSummary | undef
   return undefined
 }
 
-function buildRow(type: WorkRow['type'], key: string, checkout: Checkout, sessions: readonly LiveSummary[], extra: Partial<Pick<WorkRow, 'to' | 'main' | 'alsoInWorktree' | 'folder'>> = {}): WorkRow {
+function buildRow(type: WorkRow['type'], key: string, checkout: Checkout, sessions: readonly LiveSummary[], extra: Partial<Pick<WorkRow, 'to' | 'main' | 'alsoInWorktree' | 'folder' | 'worktree'>> & { pr?: PrSummary | null } = {}): WorkRow {
   const titleSession = pickTitleSession(sessions)
   const tickets: Ticket[] = []
   for (const session of sessions) for (const ticket of session.tickets) if (!tickets.some((known) => known.key === ticket.key)) tickets.push(ticket)
@@ -156,6 +164,8 @@ function buildRow(type: WorkRow['type'], key: string, checkout: Checkout, sessio
 
   const prs = new Map<number, PrSummary>()
   for (const session of sessions) if (session.kind !== 'test-run' && session.pr) prs.set(session.pr.number, session.pr)
+  // The checkout's own PR comes from GitHub, so its state is fresher than a session's last sync.
+  if (extra.pr) prs.set(extra.pr.number, extra.pr)
   // A test run of work that has a development session opens inside that session's Evidence tab.
   const workspace = sessions.find((session) => (session.kind ?? 'code-review') === 'code-review')
   const chips = [...sessions.map((session) => sessionChip(session, workspace?.id)), ...[...prs.values()].map(prChip)]
@@ -183,6 +193,9 @@ function buildRow(type: WorkRow['type'], key: string, checkout: Checkout, sessio
     prReviewOf,
     main: extra.main ?? null,
     alsoInWorktree: extra.alsoInWorktree ?? null,
+    appUrl: checkout.appUrl ?? null,
+    merged: [...prs.values()].some((pr) => pr.state === 'merged'),
+    worktree: extra.worktree ?? null,
     search,
   }
 }
@@ -238,7 +251,7 @@ export function buildWork(response: WorktreeListResponse, sessions: readonly Ses
     // A main checkout on the worktree's branch hands its sessions over (see `mainRow`).
     const handed = response.mainCheckouts.filter((main) => main.branch !== null && main.branch === worktree.branch).flatMap((main) => main.sessionIds)
     const own = sessionsOf([...worktree.sessionIds, ...handed], byId).sort(byNewest)
-    return buildRow('worktree', `worktree:${worktree.id}`, worktree, own, { to: worktreeRoute(worktree.id) })
+    return buildRow('worktree', `worktree:${worktree.id}`, worktree, own, { to: worktreeRoute(worktree.id), pr: worktree.pr, worktree: { id: worktree.id, name: worktree.name } })
   })
   const loose = groupLoose(response.looseCheckouts).map(({ first, sessionIds }) => buildRow('loose', `loose:${first.path}:${first.branch ?? ''}`, first, sessionsOf(sessionIds, byId).sort(byNewest)))
   // A loose checkout nobody works in any more (its sessions are archived or broken) is no work.
@@ -251,6 +264,7 @@ export function matchesWorkFilter(row: WorkRow, filter: WorkFilter): boolean {
   if (filter === 'development') return row.chips.some((chip) => chip.kind === 'changes')
   if (filter === 'tests') return row.hasTests
   if (filter === 'pr-reviews') return row.chips.some((chip) => chip.kind === 'findings')
+  if (filter === 'merged') return row.merged
   return filter !== 'archived'
 }
 

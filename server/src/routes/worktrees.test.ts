@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { CONFIG_FILE } from '@scout/shared'
-import type { ApiError, Settings, WorktreeDetail, WorktreeListResponse } from '@scout/shared'
+import type { ApiError, DisposePlan, DisposeResult, Settings, WorktreeDetail, WorktreeListResponse } from '@scout/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Express } from 'express'
 import { closeApp } from '../app.ts'
@@ -158,5 +158,25 @@ describe('worktrees', () => {
     await expect(fs.access(wt('clean'))).rejects.toThrow()
     expect(await git(repo.repo, ['branch', '--list', 'qi-15500-clean'])).toContain('qi-15500-clean')
     expect((await call<WorktreeListResponse>('GET', '/api/worktrees')).body.items.map((i) => i.name)).toEqual(['dirty'])
+  })
+
+  it('plans a dispose (blockers and a prompt for Claude when work would be lost), then disposes a clean worktree in one go', async () => {
+    await git(repo.repo, ['worktree', 'add', '-q', '-b', 'qi-15501-done', wt('done'), 'origin/master'])
+    const list = (await call<WorktreeListResponse>('GET', '/api/worktrees?fresh=1')).body
+    const idOf = (name: string) => list.items.find((i) => i.name === name)?.id ?? ''
+
+    const dirty = await call<DisposePlan>('GET', `/api/worktrees/${idOf('dirty')}/dispose`)
+    expect(dirty.body).toMatchObject({ merged: false, deleteBranch: false, blockers: [{ kind: 'dirty' }] })
+    expect(dirty.body.instructions).toContain(`scout dispose ${wt('dirty')}`)
+    expect((await call<ApiError>('POST', `/api/worktrees/${idOf('dirty')}/dispose`))).toMatchObject({ status: 409, body: { reason: 'blocked' } })
+    await expect(fs.access(wt('dirty'))).resolves.toBeUndefined()
+
+    const plan = await call<DisposePlan>('GET', `/api/worktrees/${idOf('done')}/dispose`)
+    expect(plan.body).toMatchObject({ branch: 'qi-15501-done', unpushed: 0, blockers: [], instructions: '', deleteBranch: false })
+    const done = await call<DisposeResult>('POST', `/api/worktrees/${idOf('done')}/dispose`)
+    expect(done).toMatchObject({ status: 200, body: { removed: true, branchDeleted: false } })
+    await expect(fs.access(wt('done'))).rejects.toThrow()
+    // Not merged: the branch stays.
+    expect(await git(repo.repo, ['branch', '--list', 'qi-15501-done'])).toContain('qi-15501-done')
   })
 })

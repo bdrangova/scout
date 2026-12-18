@@ -57,6 +57,12 @@ export function needsReplyReview(thread: PrThread): boolean {
   return isQueuedDraft(root) || Boolean(root.proposedReply)
 }
 
+/** Claude proposed a reply and the reviewer has not used it yet: nothing goes to GitHub until they do. */
+export function hasUnacceptedProposal(root: Pick<PrCommentView, 'status' | 'draftReply' | 'proposedReply' | 'isReply'>): boolean {
+  if (root.isReply || (root.status !== 'addressed' && root.status !== 'declined')) return false
+  return root.draftReply == null && Boolean(root.proposedReply)
+}
+
 export interface QueuedReplyCounts {
   instructions: number
   replies: number

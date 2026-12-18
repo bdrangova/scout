@@ -319,8 +319,22 @@ describe('scenario evidence comments', () => {
     expect(nextUnreviewedFile(next.review, items)).toBe(S2)
   })
 
-  it('a plain scenario comment still moves on', () => {
+  it('a plain scenario comment counts as reviewed and stays on the scenario: only a verdict moves on', () => {
     const next = run(begin(), [{ type: 'ADD_COMMENT', target: { kind: 'scenario', ref: S1 }, body: 'Fine.', now: T1 }], scenarioCtx)
+    expect(next.review.ui.currentFile).toBe(S1)
+    expect(nextUnreviewedFile(next.review, items)).toBe(S2)
+  })
+
+  it('the comment that gives a pending reject its reason moves on, like any verdict', () => {
+    const next = run(
+      begin(),
+      [
+        { type: 'SET_VERDICT', path: S1, verdict: 'rejected', fingerprint: fp(S1), now: T1 },
+        { type: 'ADD_COMMENT', target: { kind: 'scenario', ref: S1 }, body: 'Broken.', now: T1 },
+      ],
+      scenarioCtx,
+    )
+    expect(next.review.files[S1]?.verdict).toBe('rejected')
     expect(next.review.ui.currentFile).toBe(S2)
   })
 })

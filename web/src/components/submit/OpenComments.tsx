@@ -1,6 +1,7 @@
 import type { CommentWithStatus, Review } from '@scout/shared'
 import {
   ChevronDownIcon,
+  CircleAlertIcon,
   ChevronRightIcon,
   CircleCheckIcon,
   BugIcon,
@@ -17,7 +18,7 @@ import { Eyebrow } from '@/components/common/Eyebrow'
 import { Panel, PanelBody, PanelHeader, PanelTitle } from '@/components/ui/panel'
 import { Tag } from '@/components/ui/tag'
 import { cn } from '@/lib/utils'
-import { needsReplyReview } from '@/lib/pr-replies'
+import { hasUnacceptedProposal, needsReplyReview } from '@/lib/pr-replies'
 import { usePrComments } from '@/state/pr-comments-context'
 import type { CommentActions } from '@/state/useCommentActions'
 import { commentSections, type SectionDetail, type SectionKey } from './open-comments-sections'
@@ -58,6 +59,7 @@ export function OpenComments({ comments, review, detail, title = 'Open comments'
   // An answered thread whose reply still needs the reviewer (a proposal to accept, a draft not posted yet) stays in the list.
   const reviewThreads = threads.filter(needsReplyReview)
   const openCount = open.length + openThreads.length
+  const needsOk = threads.filter((thread) => hasUnacceptedProposal(thread.root)).length
   const total = comments.length + threads.length
   const resolvedCount = total - openCount
   const hiddenCount = resolvedCount - reviewThreads.length
@@ -75,6 +77,12 @@ export function OpenComments({ comments, review, detail, title = 'Open comments'
           <MessageSquareIcon aria-hidden />
           {openCount}
         </Tag>
+        {needsOk > 0 && (
+          <Tag tone="warn" pill title={`${needsOk} proposed ${needsOk === 1 ? 'reply needs' : 'replies need'} your OK`} aria-label={`${needsOk} proposed ${needsOk === 1 ? 'reply needs' : 'replies need'} your OK`} data-needs-ok-count>
+            <CircleAlertIcon aria-hidden />
+            {needsOk} to OK
+          </Tag>
+        )}
         {resolvedCount > 0 && (
           <Tag tone="ok" pill title={`${resolvedCount} resolved`} aria-label={`${resolvedCount} resolved`}>
             <CircleCheckIcon aria-hidden />

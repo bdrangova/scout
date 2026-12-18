@@ -1,9 +1,9 @@
-import { Bot, CircleCheck, ExternalLink, GitCommitHorizontal, MessageSquareReply, RotateCcw, ShieldAlert } from 'lucide-react'
+import { Bot, CircleAlert, CircleCheck, ExternalLink, GitCommitHorizontal, MessageSquareReply, RotateCcw, ShieldAlert } from 'lucide-react'
 import { useState } from 'react'
 import { CommentAction, CommentHeader } from '@/components/common/CommentHeader'
 import { buttonVariants } from '@/components/ui/button'
 import { Tag } from '@/components/ui/tag'
-import { replyKindFor } from '@/lib/pr-replies'
+import { hasUnacceptedProposal, replyKindFor } from '@/lib/pr-replies'
 import type { PrThread } from '@/lib/pr-threads'
 import { cn } from '@/lib/utils'
 import { usePrComments } from '@/state/pr-comments-context'
@@ -56,6 +56,12 @@ export function PrCommentCard({ thread, showLocation = false }: PrCommentCardPro
           <>
             <PrAuthorMarker author={root.author} />
             <PrStatusChip view={root} />
+            {hasUnacceptedProposal(root) && (
+              <Tag size="sm" tone="warn" title="Claude proposed a reply; nothing posts until you use it" data-pr-card-needs-ok>
+                <CircleAlert aria-hidden />
+                Reply needs your OK
+              </Tag>
+            )}
             {!root.trusted && (
               <Tag size="sm" tone="warn" title="Untrusted author: text not sent to agent">
                 <ShieldAlert aria-hidden />
