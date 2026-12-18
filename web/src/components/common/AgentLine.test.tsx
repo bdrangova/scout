@@ -10,7 +10,7 @@ const comment: CommentWithStatus = { id: 'c1', target: { kind: 'file', ref: 'src
 const req = (id: string, kind: AgentRequest['kind'], text = ''): AgentRequest => ({ id, kind, comment: 'c1', text, at, cancelledAt: null })
 
 function renderList(thread: AgentThreadItem[], overrides: Partial<AgentValue> = {}) {
-  const value: AgentValue = { sessionId: 's', presence: 'listening', state: null, openCount: thread.filter((t) => t.open).length, threadFor: () => thread, request: vi.fn(async () => undefined), cancel: vi.fn(async () => undefined), ...overrides }
+  const value: AgentValue = { sessionId: 's', presence: 'listening', state: null, openCount: thread.filter((t) => t.open).length, threadFor: () => thread, threadForFinding: () => [], request: vi.fn(async () => undefined), replyOnFinding: vi.fn(async () => undefined), cancel: vi.fn(async () => undefined), resume: '/scout-apply-review s --listen', onComments: true, ...overrides }
   const onEdit = vi.fn()
   render(
     <AgentContext.Provider value={value}>

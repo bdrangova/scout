@@ -2,7 +2,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { AGENT_REQUESTS_FILE, AGENT_STATE_FILE, AgentStateSchema, agentPresence } from '@scout/shared'
-import { makeComment, makeManifest, makeReview } from '@scout/shared/testing/fixtures'
+import { makeComment, makeManifest, makeReview, makeTree } from '@scout/shared/testing/fixtures'
+import { makePrReport } from '@scout/shared/testing/pr-review'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { sessionDir, writeJsonAtomic } from '../store.ts'
 import { answer, clientOf, listen } from './agent.ts'
@@ -77,6 +78,31 @@ describe('scout listen / answer', () => {
     expect(result && 'sent' in result ? result.sent : null).toBe(T(5).toISOString())
     expect(result?.text).toContain(`/scout-apply-review ${id}`)
     expect(agentPresence(await readAgent(), T(20).getTime())).toBe('working')
+  })
+
+  it('hands out a reply on a finding with the current wording and the conversation, and records a revised wording', async () => {
+    const report = makePrReport(makeTree({ dirty: false }))
+    const finding = report.findings[0]!
+    await writeJsonAtomic(path.join(dir(), 'pr-review.json'), report)
+    const reply = (rid: string, text: string, s: number) => ({ id: rid, kind: 'finding' as const, finding: finding.id, text, at: T(s).toISOString(), cancelledAt: null })
+    await writeJsonAtomic(path.join(dir(), AGENT_REQUESTS_FILE), { sessionId: id, requests: [reply('q1', 'Is this real?', 0), reply('q2', 'Make it shorter', 5)] })
+    await answer({ home, id, request: 'q1', text: 'Yes, reproduced.', now: T(2) })
+    const result = await listen({ home, id, now: () => T(6), sleep: async () => undefined })
+    expect(result && 'request' in result ? result.request.id : null).toBe('q2')
+    expect(result?.text).toContain(`reply on finding ${finding.id}`)
+    expect(result?.text).toContain(`> ${finding.body.split('\n')[0]}`)
+    expect(result?.text).toContain('Reviewer: Is this real?')
+    expect(result?.text).toContain('You: Yes, reproduced.')
+    expect(result?.text).toContain('> Make it shorter')
+    expect(result?.text).toContain('--wording')
+    const state = await answer({ home, id, request: 'q2', text: 'Done.', wording: ' Short comment. ' })
+    expect(state.answers['q2']).toMatchObject({ text: 'Done.', wording: 'Short comment.' })
+    await expect(answer({ home, id, request: 'q2', text: 'x', wording: ' ' })).rejects.toThrow('new wording is empty')
+  })
+
+  it('takes --wording only on a reply to a finding', async () => {
+    await writeRequests([request('q1', 'ask')])
+    await expect(answer({ home, id, request: 'q1', text: 'x', wording: 'y' })).rejects.toThrow('only for a reply on a finding')
   })
 
   it('refuses an answer to an unknown request', async () => {

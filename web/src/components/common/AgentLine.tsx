@@ -6,7 +6,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/components/ui/menu'
 import { Textarea } from '@/components/ui/textarea'
 import { useAgent, type AgentThreadItem } from '@/state/agent-context'
 
-const KIND_LABEL: Record<AgentRequestKind, string> = { ask: 'You asked', explain: 'Explain clearer', rephrase: 'Rephrase my comment' }
+const KIND_LABEL: Record<AgentRequestKind, string> = { ask: 'You asked', explain: 'Explain clearer', rephrase: 'Rephrase my comment', finding: 'You' }
 
 function ThreadItem({ item, comment, onUseWording, onCancel }: { item: AgentThreadItem; comment: CommentWithStatus; onUseWording?: (text: string) => void; onCancel: () => void }) {
   const { request, answer, open } = item
@@ -50,7 +50,7 @@ export function AgentLine({ comment, onUseWording }: { comment: CommentWithStatu
   const agent = useAgent()
   const [asking, setAsking] = useState(false)
   const [question, setQuestion] = useState('')
-  if (agent === null) return null
+  if (agent === null || !agent.onComments) return null
   const thread = agent.threadFor(comment.id)
   const hasReply = comment.resolution !== null && comment.resolution.note.trim() !== ''
   const canRephrase = onUseWording !== undefined && comment.sentAt === null

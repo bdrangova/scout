@@ -16,7 +16,7 @@ export function reportMatchesTree(report: PrReviewReport, tree: WorkingTree): bo
 export function currentProposal(report: PrReviewReport, finding: PrFinding, review: Review): ProposalReview {
   const stored = review.prProposals?.[finding.id]
   if (stored?.digest === proposalDigest(report, finding)) return stored
-  return { digest: proposalDigest(report, finding), body: stored?.body ?? finding.body, verdict: 'none', notes: stored?.notes ?? [], updatedAt: report.createdAt }
+  return { digest: proposalDigest(report, finding), body: stored?.body ?? finding.body, verdict: 'none', notes: stored?.notes ?? [], ...(stored?.revisions ? { revisions: stored.revisions } : {}), updatedAt: report.createdAt }
 }
 export function approvedProposals(report: PrReviewReport, tree: WorkingTree, review: Review): PrFinding[] {
   if (!reportMatchesTree(report, tree)) return []

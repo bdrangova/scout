@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
-import { resumePrompt, useAgent } from '@/state/agent-context'
+import { useAgent } from '@/state/agent-context'
 import { HEADER_CHIP_CLASS } from './AppHeader'
 
 const DOT: Record<'listening' | 'working' | 'away', string> = {
@@ -32,7 +32,7 @@ export function AgentPresence() {
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(resumePrompt(agent!.sessionId))
+      await navigator.clipboard.writeText(agent!.resume)
       setCopied(true)
       window.setTimeout(() => setCopied(false), 1500)
     } catch {

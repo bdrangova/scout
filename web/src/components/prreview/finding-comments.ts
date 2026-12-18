@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { encodePath } from '@/lib/paths'
 import type { PrThread } from '@/lib/pr-threads'
 import { useSessionContext } from '@/lib/session-context'
+import { useAgent } from '@/state/agent-context'
 import { useReview } from '@/state/review-context'
 import { usePrComments } from '@/state/pr-comments-context'
 import { useCurrentPrReport } from './pr-review-context'
@@ -35,22 +36,23 @@ export function useFindingComments(finding: PrFinding): FindingComments {
 }
 
 /**
- * Per finding: how much has been said about it (your notes on the suggestion, your open comments and the
+ * Per finding: how much has been said about it (your replies to Claude on it, your open comments and the
  * GitHub threads on its lines). The rail's counts and its "only commented" toggle read it.
  */
 export function useFindingCommentCounts(findings: readonly PrFinding[]): ReadonlyMap<string, number> {
   const { threadsFor } = usePrComments()
-  const { commentsFor, state } = useReview()
+  const { commentsFor } = useReview()
+  const agent = useAgent()
   return useMemo(() => {
     const counts = new Map<string, number>()
     for (const finding of findings) {
       const { threads, comments } = findingCommentsOf(finding, threadsFor, commentsFor({ kind: 'file', ref: finding.path }))
-      const notes = state.review.prProposals?.[finding.id]?.notes.length ?? 0
-      const total = notes + threads.length + comments.filter((comment) => comment.status === 'open').length
+      const replies = agent?.threadForFinding(finding.id).length ?? 0
+      const total = replies + threads.length + comments.filter((comment) => comment.status === 'open').length
       if (total > 0) counts.set(finding.id, total)
     }
     return counts
-  }, [findings, threadsFor, commentsFor, state.review.prProposals])
+  }, [findings, threadsFor, commentsFor, agent])
 }
 
 /** The media URL of a reproduction item, pinned to the report revision so a new report never shows stale bytes. */

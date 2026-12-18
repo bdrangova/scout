@@ -108,6 +108,8 @@ export const ProposalReviewSchema = z.object({
   body: z.string(),
   verdict: VerdictSchema,
   notes: z.array(z.object({ body: z.string().min(1), createdAt: isoDate })),
+  /** Agent revisions put in place of the wording (by agent request id), with the wording they replaced; `undone` once I took one back. */
+  revisions: z.array(z.object({ request: z.string().min(1), previous: z.string(), undone: z.boolean().optional() })).optional(),
   updatedAt: isoDate,
 })
 export type ProposalReview = z.infer<typeof ProposalReviewSchema>

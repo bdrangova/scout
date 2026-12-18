@@ -1,7 +1,7 @@
 ---
 name: scout-pr-review
 description: Publish a pull request review to Scout with a plain-language summary, change tags, the PR description, its Jira tickets, and findings with reproduction evidence generated in the current Claude or Codex session. Picks the checkout first (a new worktree or this one) and runs Scout's built-in default code review when no other review skills are named. Use when the user runs /scout-pr-review, requests a PR review dashboard, or names a review skill chain to publish.
-argument-hint: "<PR url> [review skills…] [--record video|screenshots|none] [--groups feature,layer,priority] [--auto]"
+argument-hint: "<PR url> [review skills…] [--record video|screenshots|none] [--groups feature,layer,priority] [--auto] | --listen <session-id>"
 ---
 # Publish a PR review to Scout
 
@@ -60,3 +60,8 @@ Validation checks revisions, the complete file list, real diff anchors and evide
 With `--groups <type[,type]>` (`feature`, `layer`, `priority`), after the import run `/scout-development-review groups <session-id> <type>` (Skill tool) once per type named, so the Changes tab's Diagram view can show the change grouped that way (Claude Code only; skip it and say so elsewhere). It costs tokens: never do it without the option.
 
 Return the session URL, the change tags, finding counts and any verification limitations. Skills remain composable in this session on the next request.
+
+## Listen for replies on findings
+
+With `--listen <session-id>` (no PR url), skip everything above and follow `references/listen.md`: the reviewer replies to findings from the dashboard and you answer and revise the suggested comments. After publishing, offer it in one line: "Run `/scout-pr-review --listen <session-id>` to discuss the findings from Scout."
+

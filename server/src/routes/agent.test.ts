@@ -1,7 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { AGENT_STATE_FILE, AgentViewSchema } from '@scout/shared'
-import { makeComment, makeReview } from '@scout/shared/testing/fixtures'
+import { makeComment, makeReview, makeTree } from '@scout/shared/testing/fixtures'
+import { makePrReport } from '@scout/shared/testing/pr-review'
 import request from 'supertest'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Express } from 'express'
@@ -39,6 +40,18 @@ describe('agent line', () => {
     expect(cancelled.body.cancelledAt).not.toBeNull()
     const view = AgentViewSchema.parse((await request(app).get(base)).body)
     expect(view.requests.map((r) => [r.id, r.cancelledAt !== null])).toEqual([['q1', true], ['q2', false]])
+  })
+
+  it('takes a reply on a PR-review finding, and refuses an unknown finding or an empty reply', async () => {
+    fs.writeFileSync(path.join(store.dir, 'pr-review.json'), JSON.stringify(makePrReport(makeTree({ dirty: false }))))
+    const created = await request(app).post(`${base}/requests`).send({ kind: 'finding', finding: 'f1', text: 'Shorter please' })
+    expect(created.status).toBe(201)
+    expect(created.body).toMatchObject({ kind: 'finding', finding: 'f1', text: 'Shorter please' })
+    expect(created.body.comment).toBeUndefined()
+    expect((await request(app).post(`${base}/requests`).send({ kind: 'finding', finding: 'nope', text: 'x' })).status).toBe(404)
+    expect((await request(app).post(`${base}/requests`).send({ kind: 'finding', finding: 'f1', text: '  ' })).status).toBe(400)
+    expect((await request(app).post(`${base}/requests`).send({ kind: 'finding', comment: 'c1', text: 'x' })).status).toBe(400)
+    await request(app).post(`${base}/requests/${created.body.id}/cancel`)
   })
 
   it('reads the agent state and refuses to cancel an answered request', async () => {

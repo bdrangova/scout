@@ -7,6 +7,7 @@ import { readTextIfExists, writeFileAtomic } from '../store/fs.ts'
 import { KeyedLock } from '../store/lock.ts'
 import type { Store } from '../store/index.ts'
 import { readReview } from '../store/review.ts'
+import { readReport } from '@scout/shared/pr-review/report'
 
 /** A missing or unreadable file reads as none: these files are a convenience channel, never a reason to break the page. */
 async function readJson<T>(file: string, parse: (value: unknown) => T): Promise<T | null> {
@@ -31,7 +32,7 @@ export async function readAgentState(dir: string, sessionId: string): Promise<Ag
 
 /**
  * The page's side of the agent line: `GET /sessions/:id/agent` (requests, presence and answers), `POST .../agent/requests` (ask, explain,
- * rephrase on one of my comments) and `POST .../agent/requests/:rid/cancel`. Only the server writes `agent-requests.json`; the watcher's
+ * rephrase on one of my comments, or a reply to a PR-review finding) and `POST .../agent/requests/:rid/cancel`. Only the server writes `agent-requests.json`; the watcher's
  * `agent.updated` tells the page about either file.
  */
 export function agentRouter(store: Store, now: () => Date = () => new Date()): Router {
@@ -49,17 +50,23 @@ export function agentRouter(store: Store, now: () => Date = () => new Date()): R
     const body = CreateAgentRequestSchema.safeParse(req.body ?? {})
     if (!body.success) throw badRequest(formatZodError(body.error))
     const session = await store.loadSession(req.params.id)
-    const review = await readReview(session.dir, session.id)
-    if (!review?.comments.some((comment) => comment.id === body.data.comment)) throw notFound(`no comment ${body.data.comment}`)
-    if (body.data.kind === 'ask' && body.data.text.trim() === '') throw badRequest('a question needs text')
+    if (body.data.finding !== undefined) {
+      const report = await readReport(session.dir).catch(() => null)
+      if (!report?.findings.some((finding) => finding.id === body.data.finding)) throw notFound(`no finding ${body.data.finding}`)
+    } else {
+      const review = await readReview(session.dir, session.id)
+      if (!review?.comments.some((comment) => comment.id === body.data.comment)) throw notFound(`no comment ${body.data.comment}`)
+    }
+    if ((body.data.kind === 'ask' || body.data.kind === 'finding') && body.data.text.trim() === '') throw badRequest(body.data.kind === 'ask' ? 'a question needs text' : 'a reply needs text')
     const request = await lock.run(session.id, async () => {
       const current = (await readAgentRequests(session.dir, session.id)) ?? { sessionId: session.id, requests: [] }
       const state = await readAgentState(session.dir, session.id)
       // One open request of a kind per comment: a second click is the same question.
-      const same = openAgentRequests(current, state).find((r) => r.comment === body.data.comment && r.kind === body.data.kind && body.data.kind !== 'ask')
+      const same = openAgentRequests(current, state).find((r) => r.comment !== undefined && r.comment === body.data.comment && r.kind === body.data.kind && body.data.kind !== 'ask')
       if (same) return same
       const next = Math.max(0, ...current.requests.map((r) => Number(r.id.slice(1)))) + 1
-      const created: AgentRequest = { id: `q${next}`, kind: body.data.kind, comment: body.data.comment, text: body.data.text.trim(), at: now().toISOString(), cancelledAt: null }
+      const about = body.data.finding !== undefined ? { finding: body.data.finding } : { comment: body.data.comment }
+      const created: AgentRequest = { id: `q${next}`, kind: body.data.kind, ...about, text: body.data.text.trim(), at: now().toISOString(), cancelledAt: null }
       await writeFileAtomic(path.join(session.dir, AGENT_REQUESTS_FILE), `${JSON.stringify({ ...current, requests: [...current.requests, created] }, null, 2)}\n`)
       return created
     })

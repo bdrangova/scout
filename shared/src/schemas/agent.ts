@@ -21,16 +21,19 @@ export const AGENT_LISTENING_MS = 60_000
  * - `ask`: a question about the comment (`text` is the question).
  * - `explain`: explain the agent's reply on the comment more clearly.
  * - `rephrase`: suggest better wording for my comment; the page offers it in place of the comment until it is sent.
+ * - `finding`: my reply to one of the agent's PR-review findings (`text`); the agent answers and may revise the suggested comment.
  */
-export const AgentRequestKindSchema = z.enum(['ask', 'explain', 'rephrase'])
+export const AgentRequestKindSchema = z.enum(['ask', 'explain', 'rephrase', 'finding'])
 export type AgentRequestKind = z.infer<typeof AgentRequestKindSchema>
 
 export const AgentRequestSchema = z.object({
   id: z.string().regex(AGENT_REQUEST_ID_RE),
   kind: AgentRequestKindSchema,
-  /** The review comment the request is about. */
-  comment: z.string().regex(COMMENT_ID_RE),
-  /** The question for `ask`; empty for the others. */
+  /** The review comment the request is about (every kind but `finding`). */
+  comment: z.string().regex(COMMENT_ID_RE).optional(),
+  /** The PR-review finding a `finding` request is about. */
+  finding: z.string().min(1).max(200).optional(),
+  /** The question for `ask`, my message for `finding`; empty for the others. */
   text: z.string(),
   at: isoDate,
   cancelledAt: isoDate.nullable(),
@@ -46,6 +49,8 @@ export type AgentRequests = z.infer<typeof AgentRequestsSchema>
 export const AgentAnswerSchema = z.object({
   /** The answer, shown in the comment's thread. For `rephrase`, the suggested wording itself. */
   text: z.string(),
+  /** For `finding`: the revised suggested comment, which the page puts in place of the current wording (with Undo). */
+  wording: z.string().optional(),
   at: isoDate,
 })
 export type AgentAnswer = z.infer<typeof AgentAnswerSchema>
@@ -90,9 +95,12 @@ export const AgentViewSchema = z.object({
 export type AgentView = z.infer<typeof AgentViewSchema>
 
 /** `POST /sessions/:id/agent/requests`. */
-export const CreateAgentRequestSchema = z.object({
-  kind: AgentRequestKindSchema,
-  comment: z.string().regex(COMMENT_ID_RE),
-  text: z.string().max(4000).default(''),
-})
+export const CreateAgentRequestSchema = z
+  .object({
+    kind: AgentRequestKindSchema,
+    comment: z.string().regex(COMMENT_ID_RE).optional(),
+    finding: z.string().min(1).max(200).optional(),
+    text: z.string().max(4000).default(''),
+  })
+  .refine((r) => (r.kind === 'finding' ? r.finding !== undefined && r.comment === undefined : r.comment !== undefined && r.finding === undefined), 'a finding request names a finding; every other request names a comment')
 export type CreateAgentRequest = z.infer<typeof CreateAgentRequestSchema>

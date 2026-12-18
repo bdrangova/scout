@@ -17,7 +17,15 @@ export interface AgentValue {
   /** Requests still waiting for the agent; Send stays off while there are any. */
   openCount: number
   threadFor: (commentId: string) => AgentThreadItem[]
+  /** My replies on a PR-review finding with the agent's answers, oldest first. */
+  threadForFinding: (findingId: string) => AgentThreadItem[]
   request: (kind: AgentRequestKind, comment: string, text?: string) => Promise<void>
+  /** Reply to a PR-review finding; the agent answers and may revise its suggested comment. */
+  replyOnFinding: (findingId: string, text: string) => Promise<void>
+  /** The prompt that starts (or resumes) the listening loop for this session. */
+  resume: string
+  /** "Ask agent" on comments: off in a PR review, where the agent only answers replies on its findings. */
+  onComments: boolean
   cancel: (requestId: string) => Promise<void>
 }
 
@@ -28,7 +36,7 @@ export function useAgent(): AgentValue | null {
   return useContext(AgentContext)
 }
 
-/** The prompt that starts (or resumes) the listening loop in Claude Code. */
-export function resumePrompt(sessionId: string): string {
-  return `/scout-apply-review ${sessionId} --listen`
+/** The prompt that starts (or resumes) the listening loop in Claude Code: a PR review listens through its own skill. */
+export function resumePrompt(sessionId: string, kind: 'pr-review' | 'other' = 'other'): string {
+  return kind === 'pr-review' ? `/scout-pr-review --listen ${sessionId}` : `/scout-apply-review ${sessionId} --listen`
 }
