@@ -38,11 +38,23 @@ export type LineAnnotationContent =
   | { kind: 'pr'; anchor: LineAnchor; threads: PrThread[] }
   /** Scout's notes on one line; `collapsed` folds them to their titles (a file with many). */
   | { kind: 'journal'; anchor: LineAnchor; entries: JournalEntry[]; collapsed: boolean }
+  /** A folded function: a bar under its first line with how much is hidden and Unfold. */
+  | { kind: 'fold'; start: number; end: number; name: string }
 
 /** The open comment box: the lines it is on and, when it answers a Scout note, which. */
 export interface LineDraft {
   anchor: LineAnchor
   reply?: JournalReply
+  /** What is typed so far: kept here so changing the lines (which moves the box) loses nothing. */
+  text?: string
+}
+
+/** The draft's lines after a shift-click on `line` (same side): the range grows to take it in; another side starts over there. */
+export function extendAnchor(anchor: LineAnchor, side: LineSide, line: number): LineAnchor {
+  if (anchor.side !== side) return { side, line }
+  const start = Math.min(anchor.line, line)
+  const end = Math.max(anchor.endLine ?? anchor.line, line)
+  return start === end ? { side, line: start } : { side, line: start, endLine: end }
 }
 
 export type DiffAnnotation = DiffLineAnnotation<LineAnnotationContent>

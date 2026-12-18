@@ -191,6 +191,11 @@ Status 2026-12-18: T14, T15 and T16 are built and checked live on the fixture ap
 ### T19. Collapse functions
 - **Build:** fold or unfold each function, using the same declaration ranges, with "collapse unchanged functions" as a one-click option. The diff library has no folding, so this is custom.
 
+Status 2026-12-18: T17, T18 and T19 are built and checked live on the fixture app.
+- Shift+arrow already worked, so T17 added shift-click on a line number and two line fields in the comment box. The text typed so far stays when the range changes.
+- The Outline button in the file card's header lists declarations, coloured like the file list (added / changed / faint for unchanged), plus removed ones struck through. Clicking one scrolls there and turns on the whole file when needed. JS/TS files only. Not shown on a commit-range view.
+- Folding lives in the same menu: a fold arrow per function, "Fold unchanged" and "Unfold all". A folded function keeps its first line with an "N lines folded · Unfold" bar under it. "Fold unchanged" turns on the whole file, since unchanged functions are mostly outside the diff's hunks. There is no fold arrow in the gutter itself (the diff library has no place for one).
+
 ---
 
 ## Suggested order

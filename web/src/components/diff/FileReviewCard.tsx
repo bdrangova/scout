@@ -28,6 +28,9 @@ import { MarkdownPreview } from './MarkdownPreview'
 import { PrAnnotationsContext, type PrAnnotationsValue } from './pr-annotations'
 import { useVerdictAction } from './useVerdictAction'
 import { VerdictOverlay } from './VerdictOverlay'
+import { OutlineMenu } from './OutlineMenu'
+import { FoldContext, unchangedRanges, useFileOutline, type FoldRange, type FoldValue } from './outline'
+import { requestLineJump } from '@/lib/line-jump'
 
 export interface FileReviewCardProps {
   file: TreeFile
@@ -137,6 +140,37 @@ export function FileReviewCard({
   // Only a modified file has unchanged lines the patch leaves out (added and deleted ones show whole already).
   const wholeFileOffered = textDiff && canExpandContext(file)
 
+  // The outline (functions with what changed) and the folded ones; not for a scope's narrower diff.
+  const outline = useFileOutline(sessionId, file.path, file.fingerprint, textDiff && !scope && !file.binary && !file.omitted).data
+  const [folded, setFolded] = useState<readonly FoldRange[]>([])
+  const [foldedFor, setFoldedFor] = useState(file.fingerprint)
+  if (foldedFor !== file.fingerprint) {
+    setFoldedFor(file.fingerprint)
+    setFolded([])
+  }
+  const foldValue = useMemo<FoldValue>(() => ({ folded, unfold: (start) => setFolded((current) => current.filter((f) => f.start !== start)) }), [folded])
+  const outlineButton =
+    outline?.analyzed && outline.items.length > 0 ? (
+      <OutlineMenu
+        outline={outline}
+        folded={folded}
+        onJump={(item) => {
+          // Unchanged (and partly changed) code may be outside the diff's hunks: show the whole file first.
+          if (item.change !== 'added' && wholeFileOffered) setWholeFile(true)
+          setFolded((current) => current.filter((f) => !(item.start > f.start && item.start <= f.end) && f.start !== item.start))
+          requestLineJump(file.path, 'new', item.start)
+        }}
+        onToggleFold={(item) =>
+          setFolded((current) => (current.some((f) => f.start === item.start) ? current.filter((f) => f.start !== item.start) : [...current, { start: item.start, end: item.end, name: item.name }]))
+        }
+        onFoldUnchanged={() => {
+          if (wholeFileOffered) setWholeFile(true)
+          setFolded(unchangedRanges(outline.items))
+        }}
+        onUnfoldAll={() => setFolded([])}
+      />
+    ) : undefined
+
   // The file's content moved on disk while this card was mounted: pulse the header briefly
   // (the diff itself refetches through the fingerprint in `useFilePatch`'s key).
   const [seenFingerprint, setSeenFingerprint] = useState(file.fingerprint)
@@ -209,6 +243,7 @@ export function FileReviewCard({
         onWholeFileChange={wholeFileOffered ? setWholeFile : undefined}
         contrastToggle={textDiff}
         onPointerDown={onHeaderPointerDown}
+        outline={outlineButton}
       />
 
       <ScoutNotesStrip
@@ -222,6 +257,7 @@ export function FileReviewCard({
         {view === 'preview' && previewable ? (
           <MarkdownPreview file={file} sessionId={sessionId} scope={scope?.scope ?? null} />
         ) : (
+          <FoldContext.Provider value={foldValue}>
           <CommentsHiddenContext.Provider value={commentsHidden}>
           <LineCommentsContext.Provider value={lineComments}>
             <PrAnnotationsContext.Provider value={prAnnotations}>
@@ -240,6 +276,7 @@ export function FileReviewCard({
             </PrAnnotationsContext.Provider>
           </LineCommentsContext.Provider>
           </CommentsHiddenContext.Provider>
+          </FoldContext.Provider>
         )}
         {!commentsHidden && findings.length > 0 && inlineFindings.length === 0 && <div className="flex flex-col gap-3 bg-surface p-4">{findings.map((f) => <ProposalCard key={f.id} finding={f} changed={!!scope} />)}</div>}
         {findings.length > 0 && <ReproductionEvidence findings={findings} />}

@@ -1,5 +1,5 @@
 import { BLUEPRINT_MAX_MEMBERS, parsePatchLines } from '@scout/shared'
-import type { BlueprintMember } from '@scout/shared'
+import type { BlueprintMember, FileOutline, OutlineItem } from '@scout/shared'
 import type { Declaration } from './parse.ts'
 
 /** Changed lines of a file's patch: added lines by their new number, deleted lines by their old number. */
@@ -29,6 +29,19 @@ function outsideMembers(lines: readonly number[], cls: Declaration, all: readonl
 function isChanged(next: Declaration, base: Declaration, nextAll: readonly Declaration[], baseAll: readonly Declaration[], changed: ChangedLines): boolean {
   if (next.isClass) return outsideMembers(changed.added, next, nextAll) || outsideMembers(changed.deleted, base, baseAll)
   return within(changed.added, next.start, next.end) || within(changed.deleted, base.start, base.end)
+}
+
+/** The outline of a file: every new-side declaration with what the diff did to it (same rules as `diffMembers`), and the removed ones. */
+export function outlineOf(next: readonly Declaration[], base: readonly Declaration[], changed: ChangedLines): FileOutline {
+  const baseByKey = new Map(base.map((d) => [d.key, d]))
+  const nextKeys = new Set(next.map((d) => d.key))
+  const items: OutlineItem[] = next.map((decl) => {
+    const before = baseByKey.get(decl.key)
+    const change = before === undefined ? 'added' : isChanged(decl, before, next, base, changed) ? 'changed' : 'unchanged'
+    return { name: decl.name, start: decl.start, end: Math.max(decl.start, decl.end), depth: decl.parent === null ? 0 : 1, change }
+  })
+  const removed = base.filter((d) => !nextKeys.has(d.key)).map((d) => ({ name: d.name, line: d.start }))
+  return { analyzed: true, items, removed }
 }
 
 /**

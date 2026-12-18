@@ -52,6 +52,11 @@ export function filesRouter(store: Store): Router {
     sendContents(res, await store.fileContents(req.params.id, wildcardPath(req.params.path), side))
   })
 
+  /** The file's functions, classes and types with their lines and what the diff did to each (JS/TS only). */
+  router.get('/sessions/:id/files/*path/outline', async (req, res) => {
+    res.json(await store.fileOutline(req.params.id, wildcardPath(req.params.path)))
+  })
+
   /** `?q=` (2+ characters) through the changed files' patches, or with `&scope=repo` through every file. */
   router.get('/sessions/:id/search', async (req, res) => {
     const query = queryString(req.query.q)?.trim() ?? ''

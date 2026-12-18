@@ -76,6 +76,11 @@ export function filePatchPath(sessionId: string, path: string, force = false, sc
   return `${filesApiPath(sessionId, scope)}/${encodePath(path)}/patch${force ? '?force=1' : ''}`
 }
 
+/** API path (relative to `/api`) of a changed file's outline: `GET /sessions/:id/files/*path/outline`. */
+export function fileOutlinePath(sessionId: string, path: string): string {
+  return `${filesApiPath(sessionId, null)}/${encodePath(path)}/outline`
+}
+
 export type DiffSide = 'before' | 'after'
 
 /**

@@ -18,6 +18,7 @@ import { LineAnnotation } from './LineAnnotation'
 import { JournalAnnotation } from './JournalAnnotation'
 import { useJournalAnnotations } from './journal-annotations'
 import { PrAnnotation } from './PrAnnotation'
+import { foldCss, useFolds } from './outline'
 import { usePrAnnotations } from './pr-annotations'
 import {
   anchorFromCursor,
@@ -25,6 +26,7 @@ import {
   buildAnnotations,
   buildJournalAnnotations,
   buildPrAnnotations,
+  extendAnchor,
   selectionFor,
   CommentsHiddenContext,
   useLineComments,
@@ -146,7 +148,9 @@ export function FileDiffView({ patch, diffStyle, loadSides, path, wholeFile = fa
     setSides(undefined)
   }
   const proposals = useProposalAnnotations()
-  const rows = useMemo(() => (lineComments || prAnnotations || journal || proposals.length ? parsePatchLines(patch) : []), [lineComments, prAnnotations, journal, proposals, patch])
+  const folds = useFolds()
+  const folded = folds?.folded
+  const rows = useMemo(() => (lineComments || prAnnotations || journal || proposals.length || folded?.length ? parsePatchLines(patch) : []), [lineComments, prAnnotations, journal, proposals, folded, patch])
   // Anchors on revealed lines count as in the diff; the keyboard cursor keeps to the patch's own rows.
   const anchorRows = useMemo(() => (sides ? fullFileRows(rows, sides) : rows), [rows, sides])
 
@@ -175,24 +179,26 @@ export function FileDiffView({ patch, diffStyle, loadSides, path, wholeFile = fa
     setDraft({ anchor: anchorFromRange(range) })
   }, [])
 
-  /** The line number is a second way to open the composer, for that one line. */
+  /** The line number is a second way to open the composer, for that one line; Shift-click grows an open box's range to that line. */
   const onLineNumberClick = useCallback((props: Parameters<NonNullable<DiffOptions['onLineNumberClick']>>[0]) => {
     setCursor(null)
-    setDraft({ anchor: anchorFromRange({ start: props.lineNumber, end: props.lineNumber, side: props.annotationSide }) })
+    const clicked = anchorFromRange({ start: props.lineNumber, end: props.lineNumber, side: props.annotationSide })
+    setDraft((current) => (props.event.shiftKey && current ? { ...current, anchor: extendAnchor(current.anchor, clicked.side, clicked.line) } : { anchor: clicked }))
   }, [])
 
+  const foldStyle = useMemo(() => foldCss(folded ?? [], rows), [folded, rows])
   const options = useMemo<DiffOptions>(() => {
     // Expanding everything needs the full sides; without a loader the library would throw.
     const base: DiffOptions = {
       ...BASE_OPTIONS,
-      ...(highContrast && { unsafeCSS: THEME_CSS + HIGH_CONTRAST_CSS }),
+      ...((highContrast || foldStyle) && { unsafeCSS: THEME_CSS + (highContrast ? HIGH_CONTRAST_CSS : '') + foldStyle }),
       themeType,
       diffStyle,
       loadDiffFiles,
       expandUnchanged: wholeFile && loadDiffFiles !== undefined,
     }
     return lineComments ? { ...base, enableGutterUtility: true, onGutterUtilityClick, onLineNumberClick } : base
-  }, [themeType, diffStyle, lineComments, loadDiffFiles, onGutterUtilityClick, onLineNumberClick, highContrast, wholeFile])
+  }, [themeType, diffStyle, lineComments, loadDiffFiles, onGutterUtilityClick, onLineNumberClick, highContrast, wholeFile, foldStyle])
   // GitHub threads whose line is in the diff hang under it; the card lists the others in its footer.
   const prThreads = prAnnotations?.threads
   const prPlacement = useMemo(() => placePrThreads(anchorRows, prThreads ?? []), [anchorRows, prThreads])
@@ -233,9 +239,13 @@ export function FileDiffView({ patch, diffStyle, loadSides, path, wholeFile = fa
       const changed = !anchorInPatch(anchorRows, finding.anchor)
       return { side: finding.anchor.side === 'new' ? 'additions' : 'deletions', lineNumber: changed ? 0 : finding.anchor.endLine ?? finding.anchor.line, metadata: { kind: 'proposal', finding, changed } }
     })]
+    // A folded function shows a bar under its first line (only when that line is drawn: in the diff or with the whole file).
+    for (const f of folded ?? []) {
+      if (anchorInPatch(anchorRows, { side: 'new', line: f.start })) all.push({ side: 'additions', lineNumber: f.start, metadata: { kind: 'fold', start: f.start, end: f.end, name: f.name } })
+    }
     // Hidden comments still count as placed above (the footer must not pick them up); only an open draft stays.
-    return commentsHidden ? all.filter((annotation) => annotation.metadata.kind === 'draft') : all
-  }, [lineComments, anchorRows, draft, prPlacement, journalPlaced, journalVisible, proposals, commentsHidden, noteReplies])
+    return commentsHidden ? all.filter((annotation) => annotation.metadata.kind === 'draft' || annotation.metadata.kind === 'fold') : all
+  }, [lineComments, anchorRows, draft, prPlacement, journalPlaced, journalVisible, proposals, commentsHidden, noteReplies, folded])
   const cursorAnchor = cursor ? anchorFromCursor(rows, cursor) : null
   const jump = useLineJump(path)
   const selected = draft?.anchor ?? cursorAnchor ?? (jump ? { side: jump.side, line: jump.line } : null)
@@ -249,7 +259,7 @@ export function FileDiffView({ patch, diffStyle, loadSides, path, wholeFile = fa
     const tick = () => {
       const root = hostRef.current?.querySelector('diffs-container')?.shadowRoot
       const row = root ? findDiffRow(root, jump.side, jump.line) : null
-      if (row) row.scrollIntoView({ block: 'center' })
+      if (row) row.scrollIntoView({ block: 'center', inline: 'nearest' })
       else if (++frame < 240) id = requestAnimationFrame(tick)
     }
     id = requestAnimationFrame(tick)
@@ -281,6 +291,12 @@ export function FileDiffView({ patch, diffStyle, loadSides, path, wholeFile = fa
       const { metadata } = annotation
       if (metadata.kind === 'proposal') return <div className={PANEL_CLASS}><ProposalCard finding={metadata.finding} changed={metadata.changed} /></div>
       if (metadata.kind === 'pr') return <PrAnnotation anchor={metadata.anchor} threads={metadata.threads} />
+      if (metadata.kind === 'fold')
+        return (
+          <button type="button" data-fold={metadata.start} className="my-0.5 ml-3 flex items-center gap-2 rounded-md border-fine border-dashed border-line bg-paper-2 px-2.5 py-0.5 font-sans text-xs text-ink-muted hover:bg-hover" onClick={() => folds?.unfold(metadata.start)}>
+            ⋯ {metadata.end - metadata.start} lines of {metadata.name} folded · Unfold
+          </button>
+        )
       if (metadata.kind === 'journal') {
         const onReply = lineComments
           ? (anchor: LineAnchor, reply: JournalReply) => {
@@ -326,10 +342,17 @@ export function FileDiffView({ patch, diffStyle, loadSides, path, wholeFile = fa
             },
           }}
           onCancelDraft={() => setDraft(null)}
+          draftText={draft?.text ?? ''}
+          onDraftText={(text) => setDraft((current) => (current ? { ...current, text } : current))}
+          onDraftRange={(anchor) => {
+            if (!anchorInPatch(anchorRows, anchor)) return false
+            setDraft((current) => (current ? { ...current, anchor } : current))
+            return true
+          }}
         />
       ) : null
     },
-    [lineComments, draft, noteReplies],
+    [lineComments, draft, noteReplies, anchorRows, folds],
   )
 
   return (

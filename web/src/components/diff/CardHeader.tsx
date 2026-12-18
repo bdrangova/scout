@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { TreeFile } from '@scout/shared'
 import { Columns2, Contrast, Eye, Files, FoldVertical, MessageSquare, MessageSquareOff, Rows3, UnfoldVertical, type LucideIcon } from 'lucide-react'
 import type { PointerEvent } from 'react'
@@ -40,6 +41,8 @@ export interface CardHeaderProps {
   onWholeFileChange?: (wholeFile: boolean) => void
   /** Shows the high-contrast code switch (shared by every card, remembered). */
   contrastToggle?: boolean
+  /** The Outline button (functions, folding), when the file has one. */
+  outline?: ReactNode
   /** Swipe mode starts the drag from the header. */
   onPointerDown?: (event: PointerEvent<HTMLDivElement>) => void
 }
@@ -49,7 +52,7 @@ export interface CardHeaderProps {
  * below, "renamed from" under), then the delta, the position and the layout chooser. The strip's
  * background is the file type's colour (`bg-ft` from the `ft-*` class on the card), with ink text.
  */
-export function CardHeader({ file, position, updated, prComments, changedJustNow, view, views, onViewChange, commentsHidden = false, onCommentsHiddenChange, wholeFile = false, onWholeFileChange, contrastToggle = false, onPointerDown }: CardHeaderProps) {
+export function CardHeader({ file, position, updated, prComments, changedJustNow, view, views, onViewChange, commentsHidden = false, onCommentsHiddenChange, wholeFile = false, onWholeFileChange, contrastToggle = false, onPointerDown, outline }: CardHeaderProps) {
   const { dir, name } = splitPath(file.path)
   const renamedFrom = file.oldPath !== null && file.oldPath !== file.path ? file.oldPath : null
 
@@ -89,6 +92,7 @@ export function CardHeader({ file, position, updated, prComments, changedJustNow
           <span>{formatDeletions(file.deletions)}</span>
         </span>
         {position && <Position index={position.index} total={position.total} />}
+        {outline}
         {onCommentsHiddenChange && <CommentsToggle hidden={commentsHidden} onChange={onCommentsHiddenChange} />}
         {/* Two separate switches, each in its own frame so they don't read as one either/or choice. */}
         {onWholeFileChange && (

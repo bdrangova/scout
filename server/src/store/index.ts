@@ -1,5 +1,5 @@
 import { constants as fsConstants } from 'node:fs'
-import { prReviewSessionStatus, searchPatch, SEARCH_MAX_PER_FILE, SEARCH_MAX_TOTAL, type PrReviewReport, type SearchFileHits, type SearchResponse } from '@scout/shared'
+import { prReviewSessionStatus, searchPatch, type FileOutline, SEARCH_MAX_PER_FILE, SEARCH_MAX_TOTAL, type PrReviewReport, type SearchFileHits, type SearchResponse } from '@scout/shared'
 import { readPrReviewReport } from './pr-review.ts'
 import { readPrStatus } from './pr-status.ts'
 import fs from 'node:fs/promises'
@@ -54,6 +54,8 @@ import type { WorkingTreeResult } from '@scout/shared/git/working-tree'
 import { HttpError, badRequest, conflict, errorMessage, invalidStoreFile, notFound } from '../errors.ts'
 import { StoreEventBus } from '../events.ts'
 import { computeBlueprint } from '../blueprint/compute.ts'
+import { changedLinesOf, outlineOf } from '../blueprint/members.ts'
+import { isAnalyzablePath, parseModule } from '../blueprint/parse.ts'
 import type { BlueprintSource } from '../blueprint/compute.ts'
 import { archiveEntryKind, archivedSession, isDir, moveDir, readArchivedMarker, removeArchivedDir, removeArchivedMarker, writeArchivedMarker } from './archive.ts'
 import { ARTIFACT_DIRS, artifactPaths, deriveArtifacts } from './artifacts.ts'
@@ -125,6 +127,9 @@ export interface StoreOptions {
   scopes?: ScopeCacheOptions
   log?: (message: string) => void
 }
+
+/** Files larger than this get no outline (same bound as the Blueprint). */
+const OUTLINE_MAX_BYTES = 1024 * 1024
 
 /** Most lines one log request returns. */
 export const LOG_SLICE_MAX_LINES = 2000
@@ -599,6 +604,25 @@ export class Store {
     const session = await this.loadSession(id)
     const { tree } = await this.tree(session)
     return this.contentsOf(this.codeReview(session).repo.path, tree, this.treeFile(tree, filePath), side, null)
+  }
+
+  /** The outline of one changed file: its declarations on the new side with what the diff did to each, and the removed ones. */
+  async fileOutline(id: string, filePath: string): Promise<FileOutline> {
+    const session = await this.loadSession(id)
+    const { tree, patches } = await this.tree(session)
+    const file = this.treeFile(tree, filePath)
+    const empty: FileOutline = { analyzed: false, items: [], removed: [] }
+    if (file.binary || file.omitted || !isAnalyzablePath(file.path) || (file.sizeAfter ?? 0) > OUTLINE_MAX_BYTES || (file.sizeBefore ?? 0) > OUTLINE_MAX_BYTES) return empty
+    try {
+      const repo = this.codeReview(session).repo.path
+      const read = async (side: FileContentsSide) => (await this.contentsOf(repo, tree, file, side, null)).body.toString('utf8')
+      const [after, before] = await Promise.all([file.status === 'deleted' ? null : read('after'), file.status === 'added' ? null : read('before')])
+      const next = after === null ? [] : parseModule(file.path, after).declarations
+      const base = before === null ? [] : parseModule(file.oldPath ?? file.path, before).declarations
+      return outlineOf(next, base, changedLinesOf(patches.get(file.path)))
+    } catch {
+      return empty
+    }
   }
 
   /** Case-insensitive substring search over the changed files' patches, in tree order (omitted files have none). */

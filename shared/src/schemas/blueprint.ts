@@ -87,3 +87,24 @@ export type PutBlueprintLayoutRequest = z.infer<typeof PutBlueprintLayoutRequest
 
 export const PutBlueprintLayoutResponseSchema = z.object({ updatedAt: isoDate })
 export type PutBlueprintLayoutResponse = z.infer<typeof PutBlueprintLayoutResponseSchema>
+
+/** One declaration of a file in its outline: where it runs (new side) and what the diff did to it. */
+export const OutlineItemSchema = z.object({
+  name: z.string().min(1),
+  /** 1-based first and last line on the new side. */
+  start: z.number().int().min(1),
+  end: z.number().int().min(1),
+  /** 0 for a top-level declaration, 1 for a class member. */
+  depth: z.number().int().min(0),
+  change: z.enum(['added', 'changed', 'unchanged']),
+})
+export type OutlineItem = z.infer<typeof OutlineItemSchema>
+
+/** `GET /sessions/:id/files/*path/outline`: the file's functions, classes and types, and the ones the diff removed. */
+export const FileOutlineSchema = z.object({
+  /** False when the file is not JS/TS or could not be parsed: the lists are then empty. */
+  analyzed: z.boolean(),
+  items: z.array(OutlineItemSchema),
+  removed: z.array(z.object({ name: z.string().min(1), line: z.number().int().min(1) })),
+})
+export type FileOutline = z.infer<typeof FileOutlineSchema>

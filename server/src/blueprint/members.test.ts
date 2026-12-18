@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BLUEPRINT_MAX_MEMBERS } from '@scout/shared'
-import { changedLinesOf, diffMembers } from './members.ts'
+import { changedLinesOf, diffMembers, outlineOf } from './members.ts'
 import { parseModule } from './parse.ts'
 
 const decls = (text: string) => parseModule('a.js', text).declarations
@@ -62,5 +62,14 @@ describe('diffMembers', () => {
   it('caps the list', () => {
     const many = Array.from({ length: BLUEPRINT_MAX_MEMBERS + 10 }, (_, i) => `function f${i}() {}`).join('\n')
     expect(diffMembers(decls(many), [], { added: [], deleted: [] })).toHaveLength(BLUEPRINT_MAX_MEMBERS)
+  })
+})
+
+describe('outlineOf', () => {
+  it('lists every declaration with its lines and change, and the removed ones', () => {
+    const d = (key: string, start: number, end: number, parent: string | null = null) => ({ key, name: key, start, end, parent, isClass: false })
+    const outline = outlineOf([d('a()', 1, 5), d('b()', 7, 12), d('c()', 14, 20)], [d('a()', 1, 5), d('b()', 7, 12), d('gone()', 14, 18)], { added: [9], deleted: [] })
+    expect(outline.items.map((i) => [i.name, i.start, i.end, i.change])).toEqual([['a()', 1, 5, 'unchanged'], ['b()', 7, 12, 'changed'], ['c()', 14, 20, 'added']])
+    expect(outline.removed).toEqual([{ name: 'gone()', line: 14 }])
   })
 })
