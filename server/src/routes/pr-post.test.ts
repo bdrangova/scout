@@ -14,7 +14,7 @@ import { publishReport, reportRevision } from '@scout/shared/pr-review/report'
 import { appFor } from '../testing/fixture-store.ts'
 import { closeApp } from '../app.ts'
 import { GhCommandError, type GhRunner } from '../github/gh.ts'
-import { resetViewerLogin } from '../github/pr-post.ts'
+import { prTarget, resetViewerLogin } from '../github/pr-post.ts'
 
 let home: string, repo: string, dir: string, app: Express, tree: WorkingTree, report: PrReviewReport, review: Review
 const id = '20261218-0900-pr-post-abcd'
@@ -130,5 +130,18 @@ describe('GitHub rules', () => {
     expect(result.posted).toEqual([{ key: 'proposal:f1', placement: 'file', url: expect.any(String) }])
     const reviews = posts().filter((c) => c.args[3]?.endsWith('/reviews'))
     expect(reviews.map((c) => (c.input as { event: string }).event)).toEqual(['COMMENT', 'COMMENT'])
+  })
+})
+
+describe('the PR it posts to', () => {
+  it('must be a plain owner/name that matches the PR link', () => {
+    expect(prTarget({ repository: 'acme/app', number: 42, url: 'https://github.com/acme/app/pull/42' })).toEqual({ repo: 'acme/app', prNumber: 42 })
+    for (const bad of [
+      { repository: 'acme/app/../../user', number: 42, url: 'https://github.com/acme/app/pull/42' },
+      { repository: 'acme/..', number: 42, url: 'https://github.com/acme/../pull/42' },
+      { repository: 'acme/app', number: 43, url: 'https://github.com/acme/app/pull/42' },
+      { repository: 'acme/other', number: 42, url: 'https://github.com/acme/app/pull/42' },
+      { repository: 'acme/app', number: 42, url: 'https://evil.example/acme/app/pull/42' },
+    ]) expect(() => prTarget(bad)).toThrow(/not a GitHub PR link/)
   })
 })

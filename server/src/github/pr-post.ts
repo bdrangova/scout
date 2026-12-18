@@ -79,6 +79,20 @@ export async function prPostPlan(store: Store, gh: GhRunner, session: LoadedSess
   }
 }
 
+const REPO_RE = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/
+
+/**
+ * The PR to post to, checked before it goes into a `gh api` path: the report is written by an agent, so its repository must be a
+ * plain owner/name and agree with its own PR link (github.com/<owner>/<name>/pull/<number>).
+ */
+export function prTarget(pr: { repository: string; number: number; url: string }): { repo: string; prNumber: number } {
+  const link = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)(?:[/?#]|$)/.exec(pr.url)
+  if (!REPO_RE.test(pr.repository) || pr.repository.split('/').includes('..') || !link || link[1]!.toLowerCase() !== pr.repository.toLowerCase() || Number(link[2]) !== pr.number) {
+    throw badRequest(`the report's PR (${pr.repository} #${pr.number}, ${pr.url}) is not a GitHub PR link that matches: refresh the report`)
+  }
+  return { repo: pr.repository, prNumber: pr.number }
+}
+
 function json(stdout: string): Record<string, unknown> {
   try {
     const v: unknown = JSON.parse(stdout)
@@ -132,8 +146,7 @@ export async function postPrReview(store: Store, gh: GhRunner, session: LoadedSe
     const nothingElse = chosen.every((c) => c.placement === 'summary')
     if (event === 'comment' && body === '' && inline.length === 0 && nothingElse) throw badRequest('nothing to post: tick a comment or write a summary')
 
-    const repo = report.pr.repository
-    const prNumber = report.pr.number
+    const { repo, prNumber } = prTarget(report.pr)
     const at = () => now().toISOString()
     const posts = inputs.posts
     const record = async (entries: PrPosts['posted'], reviewEntry?: PrPosts['reviews'][number]) => {
