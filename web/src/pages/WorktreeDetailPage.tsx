@@ -109,7 +109,7 @@ export function WorktreeDetailPage() {
                   </div>
                 </div>
                 <ul aria-label="Linked sessions" className="m-0 flex list-none flex-col gap-3.5 p-0">
-                  {sessions.map((item) => <LiveSessionCard key={item.id} session={item} layout="list" showKind onArchive={archive} />)}
+                  {sessions.map((item) => <LiveSessionCard key={item.id} session={item} layout="list" showKind onArchive={archive} appUrl={worktree.appUrl} />)}
                   {sessions.length === 0 && <ListNote>No sessions for this work item yet.</ListNote>}
                 </ul>
               </section>

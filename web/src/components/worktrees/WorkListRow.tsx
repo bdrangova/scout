@@ -66,7 +66,7 @@ function MainLine({ row }: { row: WorkRow }) {
 }
 
 /** The web app running out of the checkout: a green chip that opens it in a new tab without opening the row. */
-function RunningApp({ url }: { url: string }) {
+export function RunningApp({ url }: { url: string }) {
   const port = url.replace(/^https?:\/\/[^:/]+/, '')
   return (
     <Hint label={`App running at ${url.replace(/^https?:\/\//, '')}`}>

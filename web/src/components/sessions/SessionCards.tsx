@@ -1,4 +1,5 @@
 import { SCENARIO_STATUSES, type ArchivedSession, type Ticket } from '@scout/shared'
+import { RunningApp } from '@/components/worktrees/WorkListRow'
 import { Archive, ArchiveRestore, ArrowLeft, CircleCheck, Folder, GitBranch, GitPullRequest, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router'
@@ -56,7 +57,7 @@ export function RepoName({ path, detail }: { path: string; detail?: string }) {
  * `onDone` adds a Done button next to Archive: archives the session as finished (a merged Development session). A PR review shows its
  * review status instead (In progress, Commented, Approved), which opens a menu to change it.
  */
-export function LiveSessionCard({ session, onArchive, onDone, layout = 'grid', showKind = false }: { session: LiveSummary; onArchive: (session: LiveSummary) => void; onDone?: (session: LiveSummary) => void; layout?: 'grid' | 'list'; showKind?: boolean }) {
+export function LiveSessionCard({ session, onArchive, onDone, layout = 'grid', showKind = false, appUrl = null }: { session: LiveSummary; onArchive: (session: LiveSummary) => void; onDone?: (session: LiveSummary) => void; layout?: 'grid' | 'list'; showKind?: boolean; /** The app running out of the session's worktree, shown as a green chip. */ appUrl?: string | null }) {
   const navigate = useNavigate()
   const href = sessionRoute(session.kind ?? 'code-review', session.id)
   const source = statusSourceOf(session)
@@ -72,10 +73,12 @@ export function LiveSessionCard({ session, onArchive, onDone, layout = 'grid', s
         {isRun ? <CardLine label="Scenario counts" className="text-xs font-medium">
           <span>{source.progress.total} scenarios</span><span className="text-ink-muted">|</span>
           {SCENARIO_STATUSES.filter((status) => session.counts[status] > 0).map((status) => <span key={status} className={TONE_TEXT_CLASS[SCENARIO_STATUS_TONE[status]]}>{session.counts[status]} {SCENARIO_STATUS_LABEL[status]}</span>)}
+          {appUrl && <RunningApp url={appUrl} />}
         </CardLine> : <Branches base={session.repo.baseRef} current={session.repo.branch}>
           <span aria-hidden className="mx-1 text-ink-muted">|</span>
           <span aria-label="File changes" className="inline-flex shrink-0 items-center gap-2 font-sans text-xs font-medium text-ink"><span>{source.progress.total} files</span><span className="font-mono text-green">{formatAdditions(session.stats.additions)}</span><span className="font-mono text-red">{formatDeletions(session.stats.deletions)}</span></span>
           {pr && <PrLink {...pr} />}
+          {appUrl && <RunningApp url={appUrl} />}
         </Branches>}
       </div>
       <div className={cn('mt-auto flex min-w-0 flex-col gap-3 border-t-fine border-line/30 pt-3', layout === 'list' && '-mt-2 border-t-0 pt-0')}>

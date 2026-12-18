@@ -43,7 +43,7 @@ Status 2026-12-18: T1, T3 and T4 are done and checked in the app. T2 could not b
 
 ## Phase 1: Work dashboard
 
-Status 2026-12-18: T5, T6 and T7 are built and checked in the fixture app. T2 is parked until there is a real case. Not done: running-app chips on the session cards of a work item (the item's page already shows the app), and the Clean up button for a merged worktree was not seen live (the fixtures have no worktree with a merged GitHub PR).
+Status 2026-12-18: T5, T6 and T7 are built and checked in the fixture app. T2 is parked until there is a real case. Running-app chips on the work item's session cards were added later (not seen live: no fixture work item has a running app). Not done: the Clean up button for a merged worktree was not seen live (the fixtures have no worktree with a merged GitHub PR).
 
 ### T5. Running apps on work cards and session cards
 - **Today:** the server already finds running dev servers per worktree, but only the worktree detail page shows the link.

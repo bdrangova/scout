@@ -79,6 +79,16 @@ describe('WorktreeDetailPage', () => {
     expect(screen.getByRole('link', { name: 'Trial run' })).toBeInTheDocument()
   })
 
+  it('puts the running-app chip on each session card', async () => {
+    const review = sessionSummary({ id: 's1', title: 'Trial countdown bar' })
+    stubApi({ [`GET /api/worktrees/${ID}`]: () => json(200, { ...BASE, appUrl: 'http://localhost:8098', sessions: { 'code-review': 1, 'pr-review': 0, 'test-run': 0 }, linkedSessions: [review] }) })
+    renderPage()
+    const card = await screen.findByRole('link', { name: 'Trial countdown bar' })
+    const chip = card.querySelector('[data-chip="app"]')
+    expect(chip).toHaveAttribute('href', 'http://localhost:8098')
+    expect(chip).toHaveTextContent('running · :8098')
+  })
+
   function plan(over: Record<string, unknown> = {}) {
     return { worktreeId: ID, name: 'trial-bar', path: PATH, branch: 'qi-15472-trial-bar', pr: null, merged: false, sessions: [], uncommitted: 0, unpushed: 0, deleteBranch: false, blockers: [], instructions: '', ...over }
   }
