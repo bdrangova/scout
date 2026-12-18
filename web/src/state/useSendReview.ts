@@ -16,6 +16,7 @@ import {
   type SessionOrigin,
 } from '@/lib/runs'
 import { useSessionContext } from '@/lib/session-context'
+import { useAgent } from './agent-context'
 import { usePrComments } from './pr-comments-context'
 import { useReview } from './review-context'
 
@@ -82,6 +83,7 @@ export function useSendReview(open = true): SendReviewState {
   const cwd = detail.kind === 'test-run' ? detail.manifest.run.repo : detail.manifest.repo.path
   const { state, items, comments, dispatch, flushSave, reload: reloadReview } = useReview()
   const { queued, flushReplies } = usePrComments()
+  const agentLine = useAgent()
   const decision = state.review.overall.decision
   const [params, setParams] = useSearchParams()
   const [sending, setSending] = useState(false)
@@ -110,8 +112,9 @@ export function useSendReview(open = true): SendReviewState {
   const files = verdictSummary(state.review, { files: items })
   // PR instructions and replies can go out on their own, without a decision (the server accepts it).
   const draftsOnly = queued.instructions + queued.replies > 0
+  const agentOpen = agentLine?.openCount ?? 0
   const sendBlocker =
-    items.length === 0 && !draftsOnly ? (testRun ? 'No scenarios to review' : 'Nothing to review') : decision === 'undecided' && !draftsOnly ? 'Pick a decision first' : null
+    agentOpen > 0 ? `Waiting for the agent to answer ${agentOpen === 1 ? '1 request' : `${agentOpen} requests`}` : items.length === 0 && !draftsOnly ? (testRun ? 'No scenarios to review' : 'Nothing to review') : decision === 'undecided' && !draftsOnly ? 'Pick a decision first' : null
   const sendSummary = decision === 'undecided' && !draftsOnly ? null : describeSend({ openComments, queued, decision, target, notReviewed: files.notReviewed, testRun })
 
   // Pre-select the decision the verdicts point to, once per opening; the reviewer can change it.

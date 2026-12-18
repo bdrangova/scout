@@ -1,5 +1,6 @@
 import type { CommentWithStatus } from '@scout/shared'
 import { CircleCheckIcon, RotateCcwIcon } from 'lucide-react'
+import { AgentLine } from '@/components/common/AgentLine'
 import { Button } from '@/components/ui/button'
 import { Tag } from '@/components/ui/tag'
 import { formatDuration, formatRelativeTime } from '@/lib/format'
@@ -39,6 +40,7 @@ export function ResolvedComment({ comment, onReopen }: ResolvedCommentProps) {
           Reopen
         </Button>
       </div>
+      <AgentLine comment={comment} />
     </li>
   )
 }

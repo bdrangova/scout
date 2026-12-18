@@ -73,7 +73,7 @@ export async function initTestRunSession(options: InitTestRunOptions): Promise<I
       type: 'claude-code',
       sessionId: options.agentSession ?? previous?.agent.sessionId ?? null,
       cliVersion: previous?.agent.cliVersion ?? null,
-      entrypoint: previous?.agent.entrypoint ?? 'cli',
+      entrypoint: process.env['CLAUDE_CODE_ENTRYPOINT'] || previous?.agent.entrypoint || 'cli',
     },
     run: { repo, feature, area, ...(previous?.run.sources === undefined ? {} : { sources: previous.run.sources }) },
     tickets: options.tickets !== undefined && options.tickets.length > 0 ? options.tickets : (previous?.tickets ?? []),

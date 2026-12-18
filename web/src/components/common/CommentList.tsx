@@ -7,6 +7,7 @@ import { Tag } from '@/components/ui/tag'
 import { Textarea } from '@/components/ui/textarea'
 import { formatDuration } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { AgentLine } from './AgentLine'
 import { CommentAction, CommentHeader, YouAvatar } from './CommentHeader'
 
 export interface CommentListProps {
@@ -171,7 +172,10 @@ function OpenComment({ comment, onEdit, onDelete, onResolve }: OpenCommentProps)
             </div>
           </>
         ) : (
-          <p className="m-0 whitespace-pre-wrap">{comment.body}</p>
+          <>
+            <p className="m-0 whitespace-pre-wrap">{comment.body}</p>
+            <AgentLine comment={comment} onUseWording={(text) => onEdit(comment.id, text)} />
+          </>
         ))}
     </li>
   )
@@ -217,6 +221,7 @@ function ResolvedComment({ comment, onReopen }: { comment: CommentWithStatus; on
               <span>{note}</span>
             </p>
           )}
+          <AgentLine comment={comment} />
         </>
       )}
     </li>

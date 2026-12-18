@@ -120,7 +120,7 @@ export async function initSession(options: InitOptions): Promise<InitResult> {
       type: 'claude-code',
       sessionId: options.agentSession ?? previous?.agent.sessionId ?? null,
       cliVersion: previous?.agent.cliVersion ?? null,
-      entrypoint: previous?.agent.entrypoint ?? 'cli',
+      entrypoint: process.env['CLAUDE_CODE_ENTRYPOINT'] || previous?.agent.entrypoint || 'cli',
     },
     repo: {
       path: repo,

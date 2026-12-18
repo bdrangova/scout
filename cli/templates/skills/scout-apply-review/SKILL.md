@@ -1,8 +1,8 @@
 ---
 name: scout-apply-review
 description: Apply reviewer feedback from the Scout dashboard and record a resolution for every comment. Works for the kinds of session a review has - a development review (rejected files and file, evidence, spec, extra and overall comments: changes the working tree, opens the PR on approve) and a feature-test run (/t/<id>: answers questions, clarifies step text, re-runs a scenario). GitHub PR comments are handled by /scout-pr-comments. Use when the user says "apply the review", "apply the test review", "address the review feedback", runs /scout-apply-review, or when a hook reports open review comments for this repo.
-argument-hint: "<sessionId> [--record video|screenshots|none] [--auto]"
-allowed-tools: Bash(scout feedback *) Bash(scout status *) Bash(scout path *) Bash(scout resolve *) Bash(scout journal *) Bash(scout run-file *) Bash(scout run-index *) Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git rev-parse *) Bash(git add *) Bash(git commit *) Bash(git push *) Bash(gh pr create *) Bash(gh pr view *) Bash(npm test*) Bash(npm run *) Bash(npx vitest *) Bash(npx prettier *) Bash(npx eslint *) Bash(npx oxlint *) Read Edit Write Grep Glob AskUserQuestion Skill Bash(npx playwright *) mcp__playwright__*
+argument-hint: "<sessionId> [--record video|screenshots|none] [--auto] [--listen]"
+allowed-tools: Bash(scout listen *) Bash(scout answer *) Bash(scout feedback *) Bash(scout status *) Bash(scout path *) Bash(scout resolve *) Bash(scout journal *) Bash(scout run-file *) Bash(scout run-index *) Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git rev-parse *) Bash(git add *) Bash(git commit *) Bash(git push *) Bash(gh pr create *) Bash(gh pr view *) Bash(npm test*) Bash(npm run *) Bash(npx vitest *) Bash(npx prettier *) Bash(npx eslint *) Bash(npx oxlint *) Read Edit Write Grep Glob AskUserQuestion Skill Bash(npx playwright *) mcp__playwright__*
 ---
 # Apply review feedback: $0
 
@@ -18,6 +18,7 @@ Arguments: $ARGUMENTS
 The session's kind decides. `scout status $0 --format json` has `session.kind`; the brief line above starts with "test run" for a test run. Read the reference first, it is the whole procedure for that kind:
 - **Development review** (the default): `references/development.md`.
 - **Test run** (`kind: test-run`, dashboard `/t/<id>`): `references/test-review.md`.
+With `--listen` (or when the user asks you to keep listening), read `references/listen.md` too and finish by waiting for the dashboard as it says.
 Both review paths record resolutions as `references/record-resolutions.md` says: every comment id gets one. `<sessionId>` in the references means `$0`, the first argument.
 
 ## Rules (every path)

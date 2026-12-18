@@ -254,7 +254,7 @@ describe('Send sheet', () => {
     await confirmSend()
     await waitFor(() => expect(sentBody(api.posts)).toEqual({ decision: 'request-changes' }))
     const panel = await screen.findByLabelText('Feedback pending')
-    expect(within(panel).getByText(/Send any message in your open Claude Code session/)).toBeInTheDocument()
+    expect(panel).toHaveTextContent(/Paste .* into your open Claude Code session/)
     expect(within(panel).queryByRole('link')).not.toBeInTheDocument()
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(`/scout-apply-review ${SESSION_ID}`))
   })

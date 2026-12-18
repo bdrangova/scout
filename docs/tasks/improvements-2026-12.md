@@ -72,6 +72,12 @@ Status 2026-12-18: T5, T6 and T7 are built and checked in the fixture app. T2 is
 
 ## Phase 2: Agent listens (adapted from the pr-review board)
 
+Status 2026-12-18: T8, T9 and T10 are built. Checked live on the fixture app: Explain clearer, Ask a question, and Send each woke a background `scout listen`, the answers showed inline with no reload, Send was blocked while a request was open, and the bar showed Listening / Working / Not listening. Differences from the plan:
+- A Send also wakes the listener, so a listening agent applies sent feedback without anything being pasted.
+- A rephrase is offered with a "Use this wording" button instead of replacing the comment automatically (only while the comment is unsent). Unit-tested, not tried live: the fixture comments were all sent.
+- The actions are on review comments (diff, file, evidence, test-run comments). PR-review findings' proposed comments are not covered yet.
+- The resume prompt is `/scout-apply-review <id> --listen`; only that skill learned the loop (it covers test runs too).
+
 How the pr-review board does it:
 - The page leaves requests on a small local server, and the agent runs a background "wait for next event" command that exits when something arrives.
 - Claude Code wakes the agent when that command exits. The agent answers, writes the result back, and starts waiting again.

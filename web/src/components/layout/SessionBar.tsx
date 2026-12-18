@@ -3,6 +3,7 @@ import { SendButton } from '@/components/send/SendButton'
 import { SkillsHelp } from '@/components/common/SkillsHelp'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AgentToggle } from '@/components/shell/AgentToggle'
+import { AgentPresence } from './AgentPresence'
 import { ScoutMenu } from '@/components/shell/ScoutMenu'
 import { RunDetailsButton } from '@/components/testrun/details/RunDetailsButton'
 import { RunResultLine } from './RunResultLine'
@@ -97,6 +98,7 @@ export function SessionBar() {
             <SendButton />
             <BarMenu />
           </div>
+          <AgentPresence />
           <AgentToggle />
         </div>
       </header>

@@ -6,6 +6,7 @@ import { Panel, PanelBody, PanelFooter, PanelHeader, PanelTitle } from '@/compon
 import { StatusDot } from '@/components/ui/status-dot'
 import { applyReviewCommand, desktopNewSessionUrl, type SendTarget } from '@/lib/runs'
 import { cn } from '@/lib/utils'
+import { useAgent } from '@/state/agent-context'
 
 export interface PendingPanelProps {
   sessionId: string
@@ -23,6 +24,8 @@ export interface PendingPanelProps {
  * with the command prefilled. The command can always be copied.
  */
 export function PendingPanel({ sessionId, repoPath, mode, copied: autoCopied = false, className }: PendingPanelProps) {
+  const agent = useAgent()
+  const presence = agent?.presence ?? 'away'
   const [error, setError] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const command = applyReviewCommand(sessionId)
@@ -44,13 +47,13 @@ export function PendingPanel({ sessionId, repoPath, mode, copied: autoCopied = f
       <PanelHeader className="bg-warn-bg">
         <StatusDot tone="warn" label="" aria-hidden />
         <PanelTitle>Feedback saved</PanelTitle>
-        <span className="text-[12.5px] font-medium text-ink-muted">not started</span>
+        <span className="text-[12.5px] font-medium text-ink-muted">{presence === 'working' ? 'picked up' : 'not started'}</span>
       </PanelHeader>
       <PanelBody className="flex flex-col gap-2 text-[13.5px] leading-[1.45]">
         {mode === 'new' ? (
           <p>The new Claude Desktop session opens with {code} ready; confirm it there.</p>
         ) : (
-          <p>Send any message in your open Claude Code session, or run {code} there, to pick it up.</p>
+          <p>{presence === 'working' ? 'Claude picked this up and is working on it.' : presence === 'listening' ? 'Claude is listening and picks this up on its own.' : <>Paste {code} into your open Claude Code session to pick it up.</>}</p>
         )}
         {autoCopied && <p className="font-medium text-ink-muted">The command is on your clipboard.</p>}
       </PanelBody>

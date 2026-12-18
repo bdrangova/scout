@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { ManifestSchema, SCHEMA_VERSION, isTestRun, type TestRunSentSnapshot } from '@scout/shared'
 import { gitText } from '@scout/shared/git/run'
 import { makeComment, makeManifest, makeReview, makeTestRunManifest, T1 } from '@scout/shared/testing/fixtures'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { archiveSession } from './archive.ts'
 import { sessionDir, writeJsonAtomic } from '../store.ts'
 import { readLatestFeedback } from './feedback.ts'
@@ -15,6 +15,15 @@ import { sessionPath } from './path.ts'
 import { pendingForRepo } from './pending.ts'
 import { checkRunIndex, formatScenarioTable } from './run-index.ts'
 import { formatStatusBrief, sessionStatus } from './status.ts'
+
+// The client a session was made in comes from Claude Code's environment; tests run as the plain CLI.
+const entrypoint = process.env['CLAUDE_CODE_ENTRYPOINT']
+beforeAll(() => {
+  delete process.env['CLAUDE_CODE_ENTRYPOINT']
+})
+afterAll(() => {
+  if (entrypoint !== undefined) process.env['CLAUDE_CODE_ENTRYPOINT'] = entrypoint
+})
 
 const FIXTURE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'fixtures', 'test-runs', 'demo', 'run')
 const GIT_ENV = { ...process.env, GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@e.x', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@e.x' }

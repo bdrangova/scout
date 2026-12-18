@@ -9,6 +9,7 @@ import { isTestRunDetail } from '@/lib/detail-kind'
 import { sessionTabTitle, useDocumentTitle } from '@/lib/document-title'
 import { useSessionDetail } from '@/lib/hooks'
 import { SessionContext, type SessionContextValue } from '@/lib/session-context'
+import { AgentProvider } from '@/state/AgentProvider'
 import { ReviewProvider } from '@/state/ReviewProvider'
 
 /** `/t/:id`: the test run's frame, SessionLayout's counterpart with the test-run shell config and no PR comments. */
@@ -41,7 +42,9 @@ export function TestRunLayout() {
     <SessionContext.Provider value={value}>
       <ShellConfigProvider kind="test-run">
         <ReviewProvider>
-          <SessionShell />
+          <AgentProvider sessionId={id}>
+            <SessionShell />
+          </AgentProvider>
         </ReviewProvider>
       </ShellConfigProvider>
     </SessionContext.Provider>

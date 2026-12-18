@@ -12,6 +12,7 @@ import { githubImageRouter } from './routes/github-image.ts'
 import { healthRouter } from './routes/health.ts'
 import { prReviewRouter } from './routes/pr-review.ts'
 import { blueprintRouter } from './routes/blueprint.ts'
+import { agentRouter } from './routes/agent.ts'
 import { journalRouter } from './routes/journal.ts'
 import { prCommentsRouter } from './routes/pr-comments.ts'
 import { reviewRouter } from './routes/review.ts'
@@ -101,6 +102,7 @@ export function createApp(config: Config, overrides: AppOverrides = {}): Express
   api.use(artifactsRouter(store))
   api.use(runFilesRouter(store))
   api.use(reviewRouter(store))
+  api.use(agentRouter(store))
   api.use(prCommentsRouter(store))
   api.use(githubImageRouter())
   api.use(journalRouter(store))

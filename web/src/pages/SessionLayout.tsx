@@ -13,6 +13,7 @@ import { PrReviewProvider } from '@/components/prreview/PrReviewProvider'
 import { JournalProvider } from '@/state/JournalProvider'
 import { PrCommentsProvider } from '@/state/PrCommentsProvider'
 import { LinkedRunsProvider } from '@/state/LinkedRunsProvider'
+import { AgentProvider } from '@/state/AgentProvider'
 import { ReviewProvider } from '@/state/ReviewProvider'
 
 export function SessionLayout() {
@@ -49,12 +50,14 @@ export function SessionLayout() {
     <SessionContext.Provider value={value}>
       <ShellConfigProvider kind={value.detail.manifest.kind === 'pr-review' ? 'pr-review' : 'code-review'}>
         <ReviewProvider>
+          <AgentProvider sessionId={id}>
           <PrCommentsProvider sessionId={id}>
             <JournalProvider sessionId={id}>
               {/* A development session shows the test runs of its work in Evidence; a PR review has none. */}
               {value.detail.manifest.kind === 'pr-review' ? shell : <LinkedRunsProvider sessionId={id}>{shell}</LinkedRunsProvider>}
             </JournalProvider>
           </PrCommentsProvider>
+          </AgentProvider>
         </ReviewProvider>
       </ShellConfigProvider>
     </SessionContext.Provider>

@@ -13,7 +13,7 @@ function renderPanel(overrides: Partial<PendingPanelProps> = {}) {
 describe('PendingPanel', () => {
   it('in current mode points at the open session, with Copy command and no Desktop link', () => {
     const { panel } = renderPanel()
-    expect(within(panel).getByText(/Send any message in your open Claude Code session/)).toBeInTheDocument()
+    expect(panel).toHaveTextContent(/Paste .* into your open Claude Code session/)
     expect(within(panel).getAllByRole('button').map((button) => button.textContent)).toEqual(['Copy command'])
     expect(within(panel).queryByRole('link')).not.toBeInTheDocument()
   })

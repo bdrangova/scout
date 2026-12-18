@@ -1,6 +1,7 @@
 import { Command } from 'commander'
 import { SCHEMA_VERSION } from '@scout/shared'
 import pkg from '../package.json' with { type: 'json' }
+import { registerAgent } from './commands/agent.ts'
 import { registerAppStatus } from './commands/app-status.ts'
 import { registerArchive } from './commands/archive.ts'
 import { registerArtifact } from './commands/artifact.ts'
@@ -51,6 +52,7 @@ registerCheckpoint(program)
 registerFeedback(program)
 registerResolve(program)
 registerDispose(program)
+registerAgent(program)
 registerGroups(program)
 registerJournal(program)
 registerPending(program)

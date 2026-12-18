@@ -4,7 +4,7 @@ import path from 'node:path'
 import { ManifestSchema, SCHEMA_VERSION, type Manifest, type Resolutions, type Review } from '@scout/shared'
 import { gitText } from '@scout/shared/git/run'
 import { makeComment, makeManifest, makeResolution, makeResolutions, makeReview } from '@scout/shared/testing/fixtures'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { mergeSettings } from '../settings-merge.ts'
 import { archivedSessionDir, sessionDir, writeJsonAtomic } from '../store.ts'
 import { archiveSession, deleteArchivedSession } from './archive.ts'
@@ -15,6 +15,15 @@ import { sessionPath } from './path.ts'
 import { pendingForRepo } from './pending.ts'
 import { resolveComments } from './resolve.ts'
 import { formatStatusBrief, sessionStatus } from './status.ts'
+
+// The client a session was made in comes from Claude Code's environment; tests run as the plain CLI.
+const entrypoint = process.env['CLAUDE_CODE_ENTRYPOINT']
+beforeAll(() => {
+  delete process.env['CLAUDE_CODE_ENTRYPOINT']
+})
+afterAll(() => {
+  if (entrypoint !== undefined) process.env['CLAUDE_CODE_ENTRYPOINT'] = entrypoint
+})
 
 const T_NOW = '2026-09-27T09:00:00.000Z'
 const GIT_ENV = {
