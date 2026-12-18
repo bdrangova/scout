@@ -98,7 +98,7 @@ export function SessionBar() {
             <SendButton />
             <BarMenu />
           </div>
-          <AgentPresence />
+          {kind !== 'pr-review' && <AgentPresence />}
           <AgentToggle />
         </div>
       </header>

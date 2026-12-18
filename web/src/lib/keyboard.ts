@@ -85,7 +85,7 @@ function reviewGroups(scope: 'code-review' | 'pr-review', tabLabels: readonly st
         { keys: ['[', ']'], description: 'Previous / next commit (Grid and File)' },
         { keys: ['H'], description: 'Show / hide merge commits (Grid and File)' },
         { keys: ['B'], description: 'Show / hide the sidebar' },
-        { keys: ['S', '4'], description: pr ? 'Open / close the Copy review comments sheet' : 'Open / close the Send sheet' },
+        { keys: ['S', '4'], description: pr ? 'Open / close the Post review sheet' : 'Open / close the Send sheet' },
         ...sharedNavigation(SESSION_W),
       ],
     },

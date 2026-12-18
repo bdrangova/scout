@@ -6,10 +6,13 @@ import { readReport, reportRevision, verifiedMedia } from '@scout/shared/pr-revi
 import type { Store } from '../store/index.ts'
 import { readResolutions, readReview } from '../store/review.ts'
 import { writeFileAtomic } from '../store/fs.ts'
-import { badRequest, conflict, notFound } from '../errors.ts'
+import { badRequest, conflict, formatZodError, notFound } from '../errors.ts'
+import { PostPrReviewRequestSchema } from '@scout/shared'
+import { defaultGhRunner, type GhRunner } from '../github/gh.ts'
+import { postPrReview, prPostPlan } from '../github/pr-post.ts'
 
-/** PR-review-only read/export endpoints. No agent dispatch or GitHub write path. */
-export function prReviewRouter(store: Store): Router {
+/** PR-review endpoints: evidence media, the copy export, and posting the review to GitHub (only on the user's click). */
+export function prReviewRouter(store: Store, gh: GhRunner = defaultGhRunner): Router {
   const router = Router()
   router.get('/sessions/:id/pr-review/media/*path', async (req, res) => {
     const session = await store.loadSession(req.params.id)
@@ -55,6 +58,14 @@ export function prReviewRouter(store: Store): Router {
     // Immutable unique snapshots; export does not change verdicts, comments or sent state.
     await writeFileAtomic(path.join(session.dir, 'review', 'pr-exports', `${snapshot.id}.json`), JSON.stringify(snapshot, null, 2) + '\n')
     res.json(snapshot)
+  })
+  router.get('/sessions/:id/pr-review/post-plan', async (req, res) => {
+    res.json(await prPostPlan(store, gh, await store.loadSession(req.params.id)))
+  })
+  router.post('/sessions/:id/pr-review/post', async (req, res) => {
+    const parsed = PostPrReviewRequestSchema.safeParse(req.body)
+    if (!parsed.success) throw badRequest(`invalid PostPrReviewRequest: ${formatZodError(parsed.error)}`)
+    res.json(await postPrReview(store, gh, await store.loadSession(req.params.id), parsed.data))
   })
   return router
 }

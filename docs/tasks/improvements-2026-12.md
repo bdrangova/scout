@@ -114,6 +114,12 @@ Scout already has the server, the store and live browser updates. What it lacks 
 
 ## Phase 3: PR approve and comments (Scout next gen)
 
+Status 2026-12-18: T11 and T12 are built. T13 (images) is not started, as planned.
+- Tested against a fake GitHub only: one review with the inline comments and the verdict, and a second click posts nothing new. Lines outside the diff go as file comments, a line GitHub refuses is retried once as a file comment, and your own PR only allows Comment.
+- Checked live on the fixture app up to the confirm dialog: verdict, summary, one tick per comment. Nothing was posted. Posting to a real PR is for you to try.
+- T12 needs the PR's existing comments in the session: the PR-review skill now runs `scout pr-sync` before publishing. A match (same file and side, within 5 lines, similar wording, an open human thread) shows "already raised by @x" and posts as a reply in that thread, unless you untick that.
+- The PR review's bar button and sheet are now "Post" / "Post review" instead of "Copy"; copying each comment still works. PR reviews no longer show the agent's "Ask agent" or listening status (nothing listens there).
+
 ### T11. Post a review to GitHub from Scout
 - **Today:** PR export is copy-only, and send refuses PR sessions. The pr-review board posts one atomic GitHub review.
 - **Build:**

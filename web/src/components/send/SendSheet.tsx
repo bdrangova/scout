@@ -78,7 +78,7 @@ export function SendSheet() {
       id={SEND_SHEET_ID}
       role="dialog"
       aria-modal="false"
-      aria-label={prReview ? 'Copy review comments' : 'Send review'}
+      aria-label={prReview ? 'Post review' : 'Send review'}
       tabIndex={-1}
       inert={closing}
       style={{ '--send-w': `${sendWidth.width}px` } as CSSProperties}
@@ -88,7 +88,7 @@ export function SendSheet() {
       <SendResizeHandle {...sendWidth} controls={SEND_SHEET_ID} />
       <SessionLinkBase base={`${basePath}/${encodeURIComponent(sessionId)}`}>
         <header className="flex h-12 shrink-0 items-center gap-2 border-b-fine border-line bg-paper-2 px-4">
-          <h2 className="m-0 text-[15px] font-bold">{prReview ? 'Copy review comments' : 'Send review'}</h2>
+          <h2 className="m-0 text-[15px] font-bold">{prReview ? 'Post review' : 'Send review'}</h2>
           <Button size="icon-sm" variant="ghost" className="ml-auto" aria-label="Close" shortcut="Esc" onClick={() => sheet.setOpen(false)}>
             <X aria-hidden />
           </Button>

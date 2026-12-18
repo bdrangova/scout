@@ -27,7 +27,7 @@ function setup(stale = false) {
 }
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(apiGet).mockResolvedValue({ review })
+  vi.mocked(apiGet).mockImplementation(async (url: string) => { if (url.endsWith('/post-plan')) throw new Error('offline'); return { review } })
   vi.mocked(apiPost).mockResolvedValue({ items: prReviewCopyItems(report, tree, review) })
 })
 describe('PR review Send sheet (copy handoff)', () => {

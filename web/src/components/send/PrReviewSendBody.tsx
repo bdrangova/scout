@@ -1,4 +1,4 @@
-import { anchorLabel, hashPrBody, prReviewCopyItems, type PrReviewCopyItem, type ReviewResponse } from '@scout/shared'
+import { anchorLabel, hashPrBody, prPostKey, prReviewCopyItems, type PrPostPlan, type PrReviewCopyItem, type ReviewResponse } from '@scout/shared'
 import { Copy, ExternalLink } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -17,10 +17,12 @@ import { prReviewLocationUrl } from '@/lib/pr-review-links'
 import { useSessionContext } from '@/lib/session-context'
 import { useReview } from '@/state/review-context'
 import { useCommentActions } from '@/state/useCommentActions'
+import { useAsync } from '@/lib/hooks'
+import { PrPostPanel } from './PrPostPanel'
 
 /**
- * What the Send sheet of a PR review holds: a copy-only handoff. Every approved suggestion and every comment added in the review is
- * one card with its location in the PR and a Copy button; nothing is posted to GitHub from here. Overall feedback is added as a comment too.
+ * What the Send sheet of a PR review holds: posting the review to GitHub (verdict, summary, ticked comments), and every approved
+ * suggestion and added comment as a card with its location in the PR and a Copy button. Overall feedback is added as a comment too.
  */
 export function PrReviewSendBody() {
   const { sessionId } = useSessionContext()
@@ -28,6 +30,13 @@ export function PrReviewSendBody() {
   const { state, comments, dispatch, flushSave, saveStatus, progress, resolutions, draftFor, setDraft } = useReview()
   const actions = useCommentActions()
   const [copying, setCopying] = useState<string | null>(null)
+  // What is ready to post changes with every comment and approval: ask the server again (after the save lands) whenever it does.
+  const ready = report && detail ? prReviewCopyItems(report, detail.tree, state.review, resolutions).map((item) => [item.source, item.id, item.body]) : null
+  const planKey = ready && report ? `${sessionId}:${hashPrBody(JSON.stringify([ready, report.id, report.headSha, detail?.tree.fingerprint]))}` : null
+  const plan = useAsync<PrPostPlan>(planKey, async () => {
+    await flushSave()
+    return apiGet<PrPostPlan>(`/sessions/${encodeURIComponent(sessionId)}/pr-review/post-plan`)
+  })
   if (!detail) return null
   const items = report ? prReviewCopyItems(report, detail.tree, state.review, resolutions) : []
   const accepted = items.filter((item) => item.source === 'proposal').length
@@ -62,6 +71,8 @@ export function PrReviewSendBody() {
       {!report && <Notice tone="warn">Import a review report before copying comments.</Notice>}
       {report && !current && <Notice tone="warn">Report differs from this diff. Generated approvals are excluded until refreshed and re-reviewed.</Notice>}
       <UnsavedDraftsNotice />
+      {plan.data && <PrPostPanel plan={plan.data} onPosted={plan.reload} />}
+      {plan.error && <Notice tone="warn">Couldn't check what is posted on GitHub: {plan.error.message}</Notice>}
       <Panel>
         <PanelHeader>
           <PanelTitle>Review summary</PanelTitle>
@@ -76,17 +87,20 @@ export function PrReviewSendBody() {
           <p className="m-0 text-xs text-ink-muted">
             {progress.reviewed} / {progress.total} files reviewed · {accepted} approved comments · {(report?.findings.length ?? 0) - accepted} proposals excluded
           </p>
-          <p className="m-0 text-sm text-ink-muted">Paste each at its file and lines in the PR.</p>
+          <p className="m-0 text-sm text-ink-muted">Post them with Post to GitHub above, or copy each and paste it at its file and lines in the PR.</p>
           {items.length === 0 && <p className="m-0 text-sm text-ink-muted">Nothing to copy. Approve a suggestion or add feedback in Review.</p>}
           {report &&
             items.map((item) => {
               const humanComment = item.source === 'comment' ? comments.find((comment) => comment.id === item.id) : null
+              const planned = plan.data?.items.find((entry) => entry.key === prPostKey(item))
               const location = item.path ? `${item.path}${item.anchor ? ` · ${anchorLabel(item.anchor)} (${item.anchor.side} side)` : ''}` : 'Overall feedback'
               return (
                 <section key={`${item.source}:${item.id}`} aria-label={`Comment: ${item.title}`} className="flex min-w-0 flex-col gap-3 rounded-xl border-fine border-line p-4">
                   <div className="flex flex-wrap items-center gap-2">
                     {item.severity && <Tag tone={item.severity === 'critical' || item.severity === 'high' ? 'err' : item.severity === 'medium' ? 'warn' : 'info'}>{item.severity}</Tag>}
                     {item.source === 'proposal' && <strong className="text-sm">{item.title}</strong>}
+                    {planned?.posted && <Tag tone="ok" size="sm">posted</Tag>}
+                    {planned?.thread && <Tag tone="info" size="sm">already raised by @{planned.thread.author}</Tag>}
                     <Button size="sm" className="ml-auto" aria-label={`Copy comment: ${item.title}`} disabled={copying !== null || saveStatus === 'error'} onClick={() => void copy(item)}>
                       <Copy aria-hidden />
                       {copying === `${item.source}:${item.id}` ? 'Copying…' : 'Copy comment'}

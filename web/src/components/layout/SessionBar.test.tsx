@@ -311,11 +311,11 @@ describe('SessionBar', () => {
       const { bar } = renderShell(`/s/${SESSION_ID}/files`, { kind: 'pr-review', send: true, detail: detailWith({ ...report, overview }) })
       expect(tabNames(bar)).toEqual(['Summary', 'Changes 6', `Findings ${report.findings.length}`])
       // Nothing is sent from a PR review: its button and sheet say they copy.
-      const copy = within(bar).getByRole('button', { name: /^Copy review comments/ })
-      expect(copy).toHaveTextContent('Copy')
+      const copy = within(bar).getByRole('button', { name: /^Post review/ })
+      expect(copy).toHaveTextContent('Post')
       expect(within(bar).queryByRole('button', { name: /^Send/ })).not.toBeInTheDocument()
       fireEvent.click(copy)
-      expect(screen.getByRole('dialog', { name: 'Copy review comments' })).toBeInTheDocument()
+      expect(screen.getByRole('dialog', { name: 'Post review' })).toBeInTheDocument()
       expect(within(bar).getByRole('region', { name: 'Review progress' })).toBeInTheDocument()
     })
 

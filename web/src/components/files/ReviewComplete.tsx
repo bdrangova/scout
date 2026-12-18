@@ -9,7 +9,7 @@ import { Panel, PanelBody, PanelHeader, PanelTitle } from '@/components/ui/panel
 
 export interface ReviewCompleteProps {
   sessionId: string
-  /** A PR review only copies its comments: the end panel offers "Copy review comments", not Send. */
+  /** A PR review only copies its comments: the end panel offers "Post review", not Send. */
   copyOnly?: boolean
   /** The section counts, as the header tabs show them; an empty section gets no button. */
   detail: Pick<CodeReviewDetail, 'evidence' | 'spec' | 'extras'>
@@ -59,7 +59,7 @@ export function ReviewComplete({ sessionId, copyOnly = false, detail, onBack, ch
               ))}
               <Link to={`${base}/files?send=1`} className={buttonVariants({ variant: 'primary' })}>
                 {copyOnly ? <CopyIcon aria-hidden /> : <SendIcon aria-hidden />}
-                {copyOnly ? 'Copy review comments' : 'Send'}
+                {copyOnly ? 'Post review' : 'Send'}
               </Link>
             </div>
             <Button variant="ghost" size="icon-sm" aria-label="Back to changes" onClick={onBack} className="text-ink-muted shadow-none hover:text-ink">

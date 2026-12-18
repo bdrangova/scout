@@ -1,4 +1,4 @@
-import { CircleAlert, Check, Copy, Send } from 'lucide-react'
+import { CircleAlert, Check, Send } from 'lucide-react'
 import { HEADER_CHIP_CLASS } from '@/components/layout/AppHeader'
 import { usePrReview } from '@/components/prreview/pr-review-context'
 import { useSessionSummary } from '@/components/layout/useSessionSummary'
@@ -28,10 +28,10 @@ export function SendButton() {
   const copyOnly = usePrReview() !== null
   if (!sheet) return null
   const signal: Signal = sheet.send.sendError !== null ? 'failed' : status === 'ready' ? 'ready' : null
-  const Icon = signal === 'ready' ? Check : signal === 'failed' ? CircleAlert : copyOnly ? Copy : Send
+  const Icon = signal === 'ready' ? Check : signal === 'failed' ? CircleAlert : Send
   const words = [
-    copyOnly ? 'Copy review comments' : 'Send',
-    ...(signal === 'ready' ? [copyOnly ? 'ready to copy' : 'ready to send'] : signal === 'failed' ? ['last send failed'] : []),
+    copyOnly ? 'Post review' : 'Send',
+    ...(signal === 'ready' ? [copyOnly ? 'ready to post' : 'ready to send'] : signal === 'failed' ? ['last send failed'] : []),
     ...(count > 0 ? [pluralize(count, 'item')] : []),
   ]
   const label = words.join(', ')
@@ -51,7 +51,7 @@ export function SendButton() {
         }
       >
         <Icon aria-hidden className={cn('size-[15px]', signal && 'stroke-[3]')} />
-        <span className="max-[520px]:sr-only">{copyOnly ? 'Copy' : 'Send'}</span>
+        <span className="max-[520px]:sr-only">{copyOnly ? 'Post' : 'Send'}</span>
         {count > 0 && (
           <span aria-hidden className="inline-grid h-[18px] min-w-[18px] place-items-center rounded-full bg-ink px-1 text-[11px] font-bold text-paper tabular-nums">
             {count}
@@ -59,7 +59,7 @@ export function SendButton() {
         )}
       </TooltipTrigger>
       <TooltipContent side="bottom">
-        {copyOnly ? 'Copy review comments' : 'Send review'}
+        {copyOnly ? 'Post review' : 'Send review'}
         <Kbd>S</Kbd>
       </TooltipContent>
     </Tooltip>

@@ -1,8 +1,8 @@
 // The GitHub CLI boundary of the server: one injectable runner (same pattern as the CLI's, which the server does not import).
 import { execFile } from 'node:child_process'
 
-/** Runs `gh <args>` in `cwd` and resolves with stdout; rejects with a `GhCommandError`. */
-export type GhRunner = (args: readonly string[], cwd: string) => Promise<string>
+/** Runs `gh <args>` in `cwd` (with `input` on stdin) and resolves with stdout; rejects with a `GhCommandError`. */
+export type GhRunner = (args: readonly string[], cwd: string, options?: { input?: string }) => Promise<string>
 
 export class GhCommandError extends Error {
   readonly stderr: string
@@ -16,9 +16,9 @@ export class GhCommandError extends Error {
   }
 }
 
-export const defaultGhRunner: GhRunner = (args, cwd) =>
+export const defaultGhRunner: GhRunner = (args, cwd, options) =>
   new Promise((resolve, reject) => {
-    execFile(
+    const child = execFile(
       'gh',
       [...args],
       { cwd, timeout: 60_000, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, GH_PROMPT_DISABLED: '1', NO_COLOR: '1', GH_PAGER: 'cat' } },
@@ -31,6 +31,7 @@ export const defaultGhRunner: GhRunner = (args, cwd) =>
         reject(new GhCommandError(missing ? 'gh not found' : `gh ${args.join(' ')} failed: ${stderr.trim() || error.message}`, { stderr, missing }))
       },
     )
+    if (options?.input !== undefined) child.stdin?.end(options.input)
   })
 
 export type GhFailure = 'gh-missing' | 'not-authenticated' | 'gh-failed'

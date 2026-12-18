@@ -5,7 +5,7 @@ argument-hint: "<PR url> [review skills…] [--record video|screenshots|none] [-
 ---
 # Publish a PR review to Scout
 
-Generate a report in the agent session. Scout is the human review surface, with no skill picker or agent execution from this tab. Never post comments or submit a review to the PR in this workflow; the user copies an approved summary.
+Generate a report in the agent session. Scout is the human review surface, with no skill picker or agent execution from this tab. Never post comments or submit a review to the PR in this workflow: the user posts the approved comments from Scout's Send step themselves (or copies them).
 
 Use the PR specified by the user. Resolve the PR base/head and repository with the available git/GitHub tools. Review a clean checkout of that head against the PR's actual target base. Do not reset the user's work to make it clean. If PR access or reproduction setup is unavailable, explain what is missing rather than inventing it.
 
@@ -40,6 +40,10 @@ Every report carries an `overview`: it is the top of Scout's Summary tab, where 
    - What it is (usually one): `feature` adds something people can use; `fix` corrects wrong behaviour; `refactor` restructures without changing behaviour; `chore` is upkeep (renames, config, cleanup); `docs` is documentation only; `tests` is tests only or mainly.
    - What it touches (any that apply): `frontend` (browser code, UI), `backend` (server code, APIs, jobs), `database` (schema, migrations, stored data), `infra` (deploy, CI, environments, containers), `build` (build system, bundler, compiler, lint/tooling config), `dependencies` (packages added, removed or upgraded), `security` (sign-in, permissions, secrets, input that reaches queries or HTML, data exposure).
    Tag `frontend` or `backend` only when the changed files make it explicit. Never invent a tag outside the list.
+
+## Existing PR comments
+
+Run `scout pr-sync <session-id> --repo <PR-checkout> --pr <PR-number>` once before publishing. It saves the PR's current comment threads in the session, so when a finding makes the same point as an existing human comment, Scout offers to post it as a reply in that thread instead of a new comment. If it fails (no gh, no access), go on: posting still works, without the replies.
 
 ## Verify and publish
 

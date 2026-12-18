@@ -107,7 +107,7 @@ export function createApp(config: Config, overrides: AppOverrides = {}): Express
   api.use(githubImageRouter())
   api.use(journalRouter(store))
   api.use(blueprintRouter(store))
-  api.use(prReviewRouter(store))
+  api.use(prReviewRouter(store, overrides.gh))
   api.use(settingsRouter(config.home))
   api.use(githubRouter({ home: config.home, store, ...(overrides.gh ? { gh: overrides.gh } : {}) }))
   api.use(worktreesRouter(config.home, store, bus))

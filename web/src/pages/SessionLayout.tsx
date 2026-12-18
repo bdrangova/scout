@@ -50,14 +50,21 @@ export function SessionLayout() {
     <SessionContext.Provider value={value}>
       <ShellConfigProvider kind={value.detail.manifest.kind === 'pr-review' ? 'pr-review' : 'code-review'}>
         <ReviewProvider>
-          <AgentProvider sessionId={id}>
-          <PrCommentsProvider sessionId={id}>
-            <JournalProvider sessionId={id}>
-              {/* A development session shows the test runs of its work in Evidence; a PR review has none. */}
-              {value.detail.manifest.kind === 'pr-review' ? shell : <LinkedRunsProvider sessionId={id}>{shell}</LinkedRunsProvider>}
-            </JournalProvider>
-          </PrCommentsProvider>
-          </AgentProvider>
+          {/* A PR review has no agent on the line (nobody applies it), so no "Ask agent" or listening status there. */}
+          {value.detail.manifest.kind === 'pr-review' ? (
+            <PrCommentsProvider sessionId={id}>
+              <JournalProvider sessionId={id}>{shell}</JournalProvider>
+            </PrCommentsProvider>
+          ) : (
+            <AgentProvider sessionId={id}>
+              <PrCommentsProvider sessionId={id}>
+                <JournalProvider sessionId={id}>
+                  {/* A development session shows the test runs of its work in Evidence; a PR review has none. */}
+                  <LinkedRunsProvider sessionId={id}>{shell}</LinkedRunsProvider>
+                </JournalProvider>
+              </PrCommentsProvider>
+            </AgentProvider>
+          )}
         </ReviewProvider>
       </ShellConfigProvider>
     </SessionContext.Provider>
