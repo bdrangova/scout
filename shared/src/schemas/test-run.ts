@@ -36,6 +36,8 @@ export type TestRunPage = z.infer<typeof TestRunPageSchema>
 /** One piece of evidence; `atSec` is a chapter on the video's timeline. */
 export const EvidenceRefSchema = z.object({
   path: RunRefSchema,
+  /** The same screenshot without the verdict marks (boxes, PASS/FAIL labels), when the marked copy is `path`. */
+  clean: RunRefSchema.optional(),
   caption: z.string().optional(),
   layer: z.string().optional(),
   atSec: z.number().nonnegative().optional(),
@@ -59,6 +61,8 @@ export type LogExcerpt = z.infer<typeof LogExcerptSchema>
 /** One side of a before/after pair: a screenshot and/or a video of the step, paths as in `EvidenceRef`. */
 export const CaptureSchema = z.object({
   image: RunRefSchema.optional(),
+  /** `image` without the verdict marks, when `image` is the marked copy. */
+  cleanImage: RunRefSchema.optional(),
   video: RunRefSchema.optional(),
   caption: z.string().optional(),
 })
@@ -77,9 +81,14 @@ export const StepSchema = z.object({
 })
 export type Step = z.infer<typeof StepSchema>
 
-/** Every path the steps' before / after captures name (images and videos), in step order. */
+/** Every path the steps' before / after captures name (images, their clean copies, videos), in step order. */
 export function stepCaptureRefs(steps: readonly Step[] | undefined): string[] {
-  return (steps ?? []).flatMap((step) => [step.before, step.after].flatMap((capture) => [capture?.image, capture?.video].filter((ref): ref is string => ref !== undefined)))
+  return (steps ?? []).flatMap((step) => [step.before, step.after].flatMap((capture) => [capture?.image, capture?.cleanImage, capture?.video].filter((ref): ref is string => ref !== undefined)))
+}
+
+/** The paths of evidence items, each followed by its clean copy when it has one. */
+export function evidenceRefPaths(items: readonly EvidenceRef[]): string[] {
+  return items.flatMap((item) => (item.clean === undefined ? [item.path] : [item.path, item.clean]))
 }
 
 /** `fix`: bug reproduces before, fixed after. `change`: old vs new. `feature`: after only. `test`: plain steps with pass / fail. */

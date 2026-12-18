@@ -16,6 +16,8 @@ const MEDIA_EXTS = [...VIDEO_EXTS, ...IMAGE_EXTS, '.gif']
 
 export interface EvidenceItem {
   path: string
+  /** The same screenshot without the verdict marks, when `path` is the marked copy. */
+  clean?: string
   caption: string
   layer?: string
 }
@@ -219,10 +221,20 @@ async function scanEvidence(runPath: string, folder: string): Promise<ScenarioEv
   const ref = (sub: string, file: string): string => `run:scenarios/${folder}/${sub}/${file}`
   const videos = pickVideos(await listFiles(path.join(base, 'videos')))
   const shots = (await listFiles(path.join(base, 'screenshots'))).filter((f) => extOf(f) === '.png')
+  const raws = new Set(await listFiles(path.join(base, 'screenshots', 'raw')))
+  const marked = new Set(await listFiles(path.join(base, 'screenshots-marked')))
+  // A marked copy in `screenshots-marked/` or the original in `raw/` next to a marked `screenshots/` file: the marked one is the
+  // evidence, the unmarked one its `clean` copy.
+  const screenshot = (f: string): EvidenceItem => {
+    const item = evidenceItem(ref('screenshots', f), f)
+    if (marked.has(f)) return { ...item, path: ref('screenshots-marked', f), clean: ref('screenshots', f) }
+    if (raws.has(f)) return { ...item, clean: ref('screenshots/raw', f) }
+    return item
+  }
   const data = (await listFiles(path.join(base, 'data'))).filter((f) => extOf(f) === '.json')
   return {
     videos: videos.map((f) => evidenceItem(ref('videos', f), f)),
-    screenshots: shots.map((f) => evidenceItem(ref('screenshots', f), f)),
+    screenshots: shots.map(screenshot),
     data: data.map((f) => evidenceItem(ref('data', f), f)),
   }
 }
@@ -358,6 +370,7 @@ export async function scanRun(runPath: string, owner: IndexOwner | null): Promis
   for (const scenario of scenarios) {
     for (const item of [...scenario.evidence.videos, ...scenario.evidence.screenshots, ...scenario.evidence.data]) {
       await put(mediaFilesOf(item), path.join(run, mediaFilesOf(item)))
+      if (item.clean !== undefined) await put(item.clean.slice('run:'.length), path.join(run, item.clean.slice('run:'.length)))
     }
   }
   const dataSetup = await scanDataSetup(run)

@@ -29,7 +29,7 @@ export function ScenarioMedia({ sessionId, entry, chapters, timedComments, onCom
     <div data-evidence={kind} className="relative flex min-h-0 flex-1 flex-col">
       {kind === "image" && (
         <>
-          <ImageViewer src={src} alt={ref.caption ?? ref.path} />
+          <ImageViewer src={src} alt={ref.caption ?? ref.path} {...(ref.clean ? { cleanSrc: runFileUrl(sessionId, ref.clean) } : {})} />
           <IconLink label="Open original" href={src} className="absolute top-2.5 left-2.5 z-10 size-8 rounded-md shadow-icon hover:bg-yellow hover:text-on-yellow">
             <ExternalLink aria-hidden className="size-3.5" />
           </IconLink>

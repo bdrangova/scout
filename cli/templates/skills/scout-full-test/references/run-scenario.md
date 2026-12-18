@@ -12,6 +12,9 @@ Read `run-app/references/recording.md` and `run-app/references/verdict-highlight
 - Use uncertain, not pass, when the outcome is ambiguous; never round it up.
 - Use the repository's own test notes when it has them: the test-data skill `scout env` names under `skills.testData` (pop-ups to dismiss after sign-in, how to act on unusual widgets such as canvas diagrams). Without one, dismiss whatever covers the UI under test and say so in `steps.md`.
 
+## Screenshots: always two copies
+Every screenshot is saved twice: the marked one (boxes and labels from `verdict-highlights.md`) at the normal name, and the unmarked original in a `raw/` folder beside it (`screenshots/s<N>-NN-b-result.png` and `screenshots/raw/s<N>-NN-b-result.png`, same file name). Take the unmarked shot first, then draw the marks and save that one. Never one without the other. The same goes for before / after captures: `captures/<step>-before.png` and `captures/raw/<step>-before.png`. Stage `run` then records both (`clean` on evidence, `cleanImage` on step captures).
+
 ## Steps
 1. **Start clean.** `--restore <key>`: `/snapshot-db restore <key> --session <id>` when the scenario changes data. Then resize and navigate to the app.
 2. **Record.** Start the video `<scenario>/videos/test-<N>-<slug>-1.webm` with chapter `S<N>: <title>` and what is checked as its description.
@@ -28,7 +31,7 @@ Read `run-app/references/recording.md` and `run-app/references/verdict-highlight
    - **Observed:** <what happened>
    - **Result:** 🟢 PASS | 🔴 FAIL (<what went wrong>) | 🔵 UNCERTAIN (<what is unclear, who should decide>)
    - **Video:** scenarios/s<N>-<slug>/videos/test-<N>-<slug>-1.mp4
-   - **Screenshots:** scenarios/s<N>-<slug>/screenshots/
+   - **Screenshots:** scenarios/s<N>-<slug>/screenshots/ (marked) and screenshots/raw/ (unmarked originals)
    ```
 9. **Close.** Final chapter card `🟢 S<N> PASS`, `🔴 S<N> FAIL: <why>` or `🔵 S<N> UNCERTAIN: <what>`, stop and check the video.
 10. **Tell the user now**, one short message before the next scenario: `🟢 S<N> <title> — passed`, `🔴 S<N> <title> — failed: <expected vs observed, likely cause>` or `🔵 S<N> <title> — uncertain: <what is unclear>`, plus the scenario folder.

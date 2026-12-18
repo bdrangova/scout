@@ -105,6 +105,26 @@ describe('scanRun', () => {
     expect(scan.diff).toBeNull()
   })
 
+  it('fills clean from a raw/ original or a screenshots-marked/ pair', async () => {
+    const put = async (rel: string): Promise<void> => {
+      await mkdir(path.dirname(path.join(run, rel)), { recursive: true })
+      await writeFile(path.join(run, rel), 'png')
+    }
+    await put('scenarios/s4-raw/screenshots/s4-01-b-result.png')
+    await put('scenarios/s4-raw/screenshots/raw/s4-01-b-result.png')
+    await put('scenarios/s4-raw/screenshots/s4-02-plain.png')
+    await put('scenarios/s5-pair/screenshots/05-saved.png')
+    await put('scenarios/s5-pair/screenshots-marked/05-saved.png')
+    const scan = await scanRun(run, 'run')
+    const shots = (id: string): unknown => scan.scenarios.find((s) => s.id === id)?.evidence.screenshots.map(({ path: p, clean }) => ({ path: p, clean }))
+    expect(shots('S4')).toEqual([
+      { path: 'run:scenarios/s4-raw/screenshots/s4-01-b-result.png', clean: 'run:scenarios/s4-raw/screenshots/raw/s4-01-b-result.png' },
+      { path: 'run:scenarios/s4-raw/screenshots/s4-02-plain.png', clean: undefined },
+    ])
+    expect(shots('S5')).toEqual([{ path: 'run:scenarios/s5-pair/screenshots-marked/05-saved.png', clean: 'run:scenarios/s5-pair/screenshots/05-saved.png' }])
+    expect(scan.hashes['scenarios/s4-raw/screenshots/raw/s4-01-b-result.png']).toBe('size:3')
+  })
+
   it('diffs against publishedBy.<owner>.hashes and filters keys by owner', async () => {
     const first = await scanRun(run, 'run')
     expect(first.diff?.first).toBe(true)

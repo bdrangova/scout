@@ -1,3 +1,5 @@
+import { thumbMinWidth, useThumbSize } from '@/lib/view-prefs'
+import { ThumbSizeSwitch } from './ThumbSizeSwitch'
 import type { EvidenceItem } from '@scout/shared'
 import { MessageSquare, Play } from 'lucide-react'
 import { pluralize } from '@/lib/format'
@@ -68,11 +70,15 @@ export interface EvidenceGridProps {
 
 /** The Evidence tab's Grid view: a contact sheet, one thumbnail per item in order. */
 export function EvidenceGrid({ items, sessionId, onOpen }: EvidenceGridProps) {
+  const [size] = useThumbSize()
   return (
-    <ul aria-label="All evidence" className="m-0 grid list-none gap-3.5 p-0" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))' }}>
-      {items.map((item, index) => (
-        <EvidenceTile key={item.path} item={item} sessionId={sessionId} position={index + 1} onOpen={onOpen} />
-      ))}
-    </ul>
+    <div className="flex flex-col gap-2.5">
+      <ThumbSizeSwitch className="self-end" />
+      <ul aria-label="All evidence" data-thumb-size={size} className="m-0 grid list-none gap-3.5 p-0" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${thumbMinWidth(size, 230)}px, 1fr))` }}>
+        {items.map((item, index) => (
+          <EvidenceTile key={item.path} item={item} sessionId={sessionId} position={index + 1} onOpen={onOpen} />
+        ))}
+      </ul>
+    </div>
   )
 }

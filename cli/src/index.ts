@@ -32,6 +32,7 @@ import { registerRunFile } from './commands/run-file.ts'
 import { registerRunIndex } from './commands/run-index.ts'
 import { registerStatus } from './commands/status.ts'
 import { registerVideo } from './commands/video.ts'
+import { registerWalkthroughImport } from './commands/walkthrough-import.ts'
 
 const program = new Command()
 
@@ -69,6 +70,7 @@ registerArchive(program)
 registerRunIndex(program)
 registerRunFile(program)
 registerVideo(program)
+registerWalkthroughImport(program)
 registerInstall(program)
 
 try {

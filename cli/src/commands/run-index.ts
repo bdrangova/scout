@@ -4,7 +4,7 @@ import path from 'node:path'
 import type { Command } from 'commander'
 import { INDEX_OWNERS, mergeRunIndex, readIndexFile, writeIndexFile, type IndexOwner } from './run-index-merge.ts'
 import { formatScan, scanRun } from './run-index-scan.ts'
-import { parseRunRef, stepCaptureRefs, TestRunIndexSchema, TEST_RUN_INDEX_FILE, type TestRunIndex } from '@scout/shared'
+import { evidenceRefPaths, parseRunRef, stepCaptureRefs, TestRunIndexSchema, TEST_RUN_INDEX_FILE, type TestRunIndex } from '@scout/shared'
 
 export interface RunIndexReport {
   /** Zod and alias problems; any entry makes the index invalid. */
@@ -40,7 +40,7 @@ function collectRefs(index: TestRunIndex): Map<string, string> {
   for (const scenario of index.scenarios) {
     const where = `scenarios.${scenario.id}`
     for (const items of [scenario.evidence.videos, scenario.evidence.screenshots, scenario.evidence.data]) {
-      items.forEach((item) => add(item.path, where))
+      evidenceRefPaths(items).forEach((ref) => add(ref, where))
     }
     stepCaptureRefs(scenario.steps).forEach((ref) => add(ref, where))
     scenario.logs.forEach((log) => add(log.path, where))
@@ -50,7 +50,7 @@ function collectRefs(index: TestRunIndex): Map<string, string> {
     bug.screenshots.forEach((ref) => add(ref, `bugs.${bug.slug}`))
   }
   index.dataSetup?.videos.forEach((item) => add(item.path, 'dataSetup'))
-  index.dataSetup?.screenshots.forEach((item) => add(item.path, 'dataSetup'))
+  evidenceRefPaths(index.dataSetup?.screenshots ?? []).forEach((ref) => add(ref, 'dataSetup'))
   index.logs?.forEach((log) => add(log.path, 'logs'))
   return refs
 }

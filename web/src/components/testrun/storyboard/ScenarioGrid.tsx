@@ -1,5 +1,7 @@
 import { effectiveVerdict } from "@scout/shared";
 import { useEffect, useRef } from "react";
+import { ThumbSizeSwitch } from "@/components/evidence/ThumbSizeSwitch";
+import { thumbMinWidth, useThumbSize } from "@/lib/view-prefs";
 import { useReview } from "@/state/review-context";
 import { useScenarioVerdict } from "./useScenarioVerdict";
 import { ScenarioTile } from "./ScenarioTile";
@@ -26,13 +28,16 @@ export function ScenarioGrid({ sessionId, scenarios, currentId, openComments, on
   const { fileReview } = useReview();
   const verdicts = useScenarioVerdict();
   const gridRef = useRef<HTMLUListElement>(null);
+  const [size] = useThumbSize();
 
   useEffect(() => {
     gridRef.current?.querySelector<HTMLElement>(`[data-scenario="${escapeAttribute(currentId)}"]`)?.scrollIntoView({ block: "nearest" });
   }, [currentId]);
 
   return (
-    <ul ref={gridRef} aria-label="All scenarios" className="m-0 grid list-none gap-3.5 p-0" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))" }}>
+    <div className="flex flex-col gap-2.5">
+      <ThumbSizeSwitch className="self-end" />
+      <ul ref={gridRef} aria-label="All scenarios" data-thumb-size={size} className="m-0 grid list-none gap-3.5 p-0" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${thumbMinWidth(size, 250)}px, 1fr))` }}>
       {scenarios.map((scenario) => (
         <ScenarioTile
           key={scenario.id}
@@ -49,6 +54,7 @@ export function ScenarioGrid({ sessionId, scenarios, currentId, openComments, on
           }}
         />
       ))}
-    </ul>
+      </ul>
+    </div>
   );
 }

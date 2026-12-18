@@ -1,6 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import { IconLink } from "@/components/common/IconLink";
 import { ImageViewer } from "@/components/evidence/ImageViewer";
+import { MarkingsToggle } from "@/components/evidence/MarkingsToggle";
 import { Tag } from "@/components/ui/tag";
 import { runFileUrl } from "@/lib/paths";
 import type { CompareMode } from "./compare-mode";
@@ -31,7 +32,7 @@ function OneSided({ sessionId, media, side, sides }: { sessionId: string; media:
       <div className="relative flex min-h-0 flex-1 flex-col">
         {media.kind === "image" ? (
           <>
-            <ImageViewer src={src} alt={media.caption ?? media.path} />
+            <ImageViewer src={src} alt={media.caption ?? media.path} {...(media.clean ? { cleanSrc: runFileUrl(sessionId, media.clean) } : {})} />
             <IconLink label="Open original" href={src} className="absolute top-2.5 left-2.5 z-10 size-8 rounded-md shadow-icon hover:bg-yellow hover:text-on-yellow">
               <ExternalLink aria-hidden className="size-3.5" />
             </IconLink>
@@ -50,9 +51,17 @@ export function ComparePair({ sessionId, item, mode, sides }: ComparePairProps) 
   if (before !== null && after !== null) {
     if (item.kind === "video" && before.kind === "video" && after.kind === "video") return <CompareVideos sessionId={sessionId} before={before} after={after} sides={sides} />;
     const overlay = before.kind === "image" && after.kind === "image";
-    if (overlay && mode === "wipe") return <Wipe sessionId={sessionId} before={before} after={after} sides={sides} />;
-    if (overlay && mode === "blink") return <Blink sessionId={sessionId} before={before} after={after} sides={sides} />;
-    return <SideBySide sessionId={sessionId} before={before} after={after} sides={sides} />;
+    const view =
+      overlay && mode === "wipe" ? <Wipe sessionId={sessionId} before={before} after={after} sides={sides} />
+      : overlay && mode === "blink" ? <Blink sessionId={sessionId} before={before} after={after} sides={sides} />
+      : <SideBySide sessionId={sessionId} before={before} after={after} sides={sides} />;
+    if (before.clean === undefined && after.clean === undefined) return view;
+    return (
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <MarkingsToggle className="absolute top-0 right-0 z-20 h-7" />
+        {view}
+      </div>
+    );
   }
   const side: Side = after !== null ? "after" : "before";
   const media = after ?? before;

@@ -22,7 +22,7 @@ The dashboard reads the repository working tree live: every file changed against
 (default `origin/master`, then `master`, `origin/main`, `main`) is shown as it is on disk, including
 uncommitted and untracked files. There is no publish or snapshot step. Evidence, spec, extras and the
 PR description are plain files you write into the session folder; the dashboard picks them up as
-soon as they land and updates while you keep working. Test runs recorded from this checkout, or the same repository and branch (`/scout-feature-test`), also show in the session's Evidence tab.
+soon as they land and updates while you keep working. Test runs recorded from this checkout, or the same repository and branch (`/scout-full-test`), also show in the session's Evidence tab.
 
 ## Rules
 - Never commit, stage, stash or modify repository files in this skill. Write only into the session folder returned by step 1.

@@ -5,7 +5,8 @@ import { Menu, MenuContent, MenuGroup, MenuItem, MenuLabel, MenuTrigger } from '
 
 const STARTS: readonly { title: string; command: string }[] = [
   { title: 'Development review', command: '/scout-development-review' },
-  { title: 'Test run', command: '/scout-feature-test <feature>' },
+  { title: 'Walkthrough', command: '/scout-walkthrough <what to show>' },
+  { title: 'Full test run', command: '/scout-full-test <feature>' },
   { title: 'PR review', command: '/scout-pr-review <PR-URL>' },
 ]
 

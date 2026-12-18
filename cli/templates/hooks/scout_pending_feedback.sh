@@ -2,12 +2,12 @@
 # UserPromptSubmit hook: surfaces Scout feedback that is still open for this repository,
 # once per (Claude session, pending set). The pending set is fingerprinted by the CLI, so the
 # reminder returns only when new comments arrive after everything was resolved.
-# Skipped when the prompt already runs /scout-apply-review, /scout-development-review or /scout-feature-test.
+# Skipped when the prompt already runs /scout-apply-review, /scout-development-review or /scout-full-test.
 
 input="$(cat)"
 prompt="$(printf '%s' "$input" | jq -r '.prompt // empty')"
 case "$prompt" in
-  /scout-apply-review*|/scout-development-review*|/scout-feature-test*) exit 0 ;;
+  /scout-apply-review*|/scout-development-review*|/scout-full-test*) exit 0 ;;
 esac
 
 session_id="$(printf '%s' "$input" | jq -r '.session_id // empty')"

@@ -32,10 +32,11 @@ export const SKILL_GROUPS: readonly SkillGroup[] = [
   {
     title: 'Test runs',
     skills: [
-      { command: '/scout-feature-test <feature>', when: 'Test in the browser (asks: new worktree or here). Records every scenario and publishes the run.' },
-      { command: '/scout-feature-test plan <id>', when: 'Republish the plan.' },
-      { command: '/scout-feature-test data <id>', when: 'Republish the data setup.' },
-      { command: '/scout-feature-test run <id>', when: 'Republish the results.' },
+      { command: '/scout-walkthrough <what to show>', when: 'Quick: record a walkthrough (each check a scenario, marked and clean screenshots, a video) and review it as a test run.' },
+      { command: '/scout-full-test <feature>', when: 'Full: plan, test data, every scenario recorded in the browser (asks: new worktree or here), then publishes the run.' },
+      { command: '/scout-full-test plan <id>', when: 'Republish the plan.' },
+      { command: '/scout-full-test data <id>', when: 'Republish the data setup.' },
+      { command: '/scout-full-test run <id>', when: 'Republish the results.' },
       { command: '/scout-apply-review <id>', when: 'After Send. Answers, re-runs.' },
     ],
   },

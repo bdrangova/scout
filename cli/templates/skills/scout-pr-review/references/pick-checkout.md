@@ -1,6 +1,6 @@
 # Pick the checkout
 
-Decide where a review or a test runs: a new worktree of the branch, or this checkout as it is, and create the worktree through the repository's own worktree skill when there is one. Used before any other work by `/scout-pr-review` and `/scout-feature-test`. Arguments: `<branch to work on> [--why <what will run there>] [--auto]`.
+Decide where a review or a test runs: a new worktree of the branch, or this checkout as it is, and create the worktree through the repository's own worktree skill when there is one. Used before any other work by `/scout-pr-review` and `/scout-full-test`. Arguments: `<branch to work on> [--why <what will run there>] [--auto]`.
 
 ## Rules
 - Never reset, stash or clean the user's work to make a checkout usable.

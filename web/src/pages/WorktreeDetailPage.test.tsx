@@ -45,13 +45,13 @@ describe('WorktreeDetailPage', () => {
     expect(screen.queryByRole('group', { name: 'Development' })).not.toBeInTheDocument()
     expect(screen.getAllByText(PATH)).toHaveLength(1)
     await user.click(screen.getByRole('button', { name: /Start a session in trial-bar/ }))
-    const commands = { 'Development review': '/scout-development-review', 'PR review': '/scout-pr-review <PR-URL>', 'Test run': '/scout-feature-test <feature>' }
+    const commands = { 'Development review': '/scout-development-review', 'PR review': '/scout-pr-review <PR-URL>', Walkthrough: '/scout-walkthrough <what to show>', 'Full test run': '/scout-full-test <feature>' }
     for (const [title, command] of Object.entries(commands)) {
       const item = await screen.findByRole('menuitem', { name: new RegExp(title) })
       expect(item).toHaveTextContent(command)
     }
-    await user.click(screen.getByRole('menuitem', { name: /Test run/ }))
-    expect(await navigator.clipboard.readText()).toBe('/scout-feature-test <feature>')
+    await user.click(screen.getByRole('menuitem', { name: /Full test run/ }))
+    expect(await navigator.clipboard.readText()).toBe('/scout-full-test <feature>')
     await user.click(screen.getByRole('button', { name: 'Copy path' }))
     expect(await navigator.clipboard.readText()).toBe(PATH)
     expect(calls(fetchMock)).toContain(`GET /api/worktrees/${ID}`)

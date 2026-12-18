@@ -241,12 +241,12 @@ describe('run-index validate', () => {
 describe('install of the test-run skills', () => {
   it('copies the feature-test skill with its stage references, and the hook skips its commands', async () => {
     const result = await installIntoRepo({ home, repo, claudeBin: null, pathDir: null, cliBundle: '/x/dist/index.js', nodeBin: '/x/node' })
-    const skill = '.claude/skills/scout-feature-test'
+    const skill = '.claude/skills/scout-full-test'
     for (const rel of ['SKILL.md', ...['test-plan', 'data-setup', 'test-run', 'run-index', 'run-scenario', 'prepare-test-data'].map((name) => `references/${name}.md`)]) {
       expect(result.changes.find((change) => change.path === `${skill}/${rel}`)?.action, rel).toBe('created')
     }
     const main = await readFile(path.join(repo, skill, 'SKILL.md'), 'utf8')
-    expect(main).toContain('name: scout-feature-test')
+    expect(main).toContain('name: scout-full-test')
     expect(main).toContain('allowed-tools:')
     expect(main).toContain('plan|data|run <session id> [--auto]')
     for (const name of ['test-plan', 'data-setup', 'test-run']) {
@@ -259,8 +259,8 @@ describe('install of the test-run skills', () => {
     expect(index).toContain('scout init --kind test-run --repo')
     expect(index).toContain('scout run-index merge "<run>" --owner <owner>')
     const apply = await readFile(path.join(repo, '.claude', 'skills', 'scout-apply-review', 'references', 'test-review.md'), 'utf8')
-    expect(apply).toContain('/scout-feature-test --session <sessionId> --only S<N>')
+    expect(apply).toContain('/scout-full-test --session <sessionId> --only S<N>')
     const hook = await readFile(path.join(repo, '.claude', 'hooks', 'scout_pending_feedback.sh'), 'utf8')
-    for (const name of ['/scout-apply-review*', '/scout-development-review*', '/scout-feature-test*']) expect(hook).toContain(name)
+    for (const name of ['/scout-apply-review*', '/scout-development-review*', '/scout-full-test*']) expect(hook).toContain(name)
   })
 })

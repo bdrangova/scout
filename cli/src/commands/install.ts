@@ -28,7 +28,8 @@ export const MCP_ADD_ARGS = ['mcp', 'add', '--scope', 'user', 'playwright', '--'
 export const SKILLS = [
   { name: 'scout-development-review', agents: true },
   { name: 'scout-pr-review', agents: true },
-  { name: 'scout-feature-test', agents: false },
+  { name: 'scout-full-test', agents: false },
+  { name: 'scout-walkthrough', agents: false },
   { name: 'scout-apply-review', agents: false },
   { name: 'scout-pr-comments', agents: false },
   { name: 'run-app', agents: true },
@@ -50,6 +51,7 @@ const RETIRED_SKILLS = [
   'apply-test-review',
   'address-pr-comments',
   'feature-test',
+  'scout-feature-test',
 ] as const
 
 /**

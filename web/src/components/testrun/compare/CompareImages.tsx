@@ -6,7 +6,8 @@ import { Kbd } from "@/components/ui/kbd";
 import { isTypingTarget } from "@/lib/keyboard";
 import { runFileUrl } from "@/lib/paths";
 import { cn } from "@/lib/utils";
-import type { Side, SideMedia } from "./media-items";
+import { useMarkingsShown } from "@/lib/view-prefs";
+import { shownPath, type Side, type SideMedia } from "./media-items";
 import { SideLabel, type RunSides } from "./SideLabel";
 
 /** The checkered paper of the image viewer; the screenshot is contained inside it, never cropped. */
@@ -21,9 +22,10 @@ export interface CompareImagesProps {
 }
 
 function Shot({ sessionId, media, side, className, style }: { sessionId: string; media: SideMedia; side: Side; className?: string; style?: React.CSSProperties }) {
+  const [markings] = useMarkingsShown();
   return (
     <img
-      src={runFileUrl(sessionId, media.path)}
+      src={runFileUrl(sessionId, shownPath(media, markings))}
       alt={media.caption ?? `${side === "before" ? "Before" : "After"}: ${media.path}`}
       draggable={false}
       style={style}
@@ -33,7 +35,8 @@ function Shot({ sessionId, media, side, className, style }: { sessionId: string;
 }
 
 function OpenOriginal({ sessionId, media, side }: { sessionId: string; media: SideMedia; side: Side }) {
-  const href = runFileUrl(sessionId, media.path);
+  const [markings] = useMarkingsShown();
+  const href = runFileUrl(sessionId, shownPath(media, markings));
   return (
     <IconLink label={`Open original ${side}`} href={href} onClick={(event) => event.stopPropagation()} onPointerDown={(event) => event.stopPropagation()} className="absolute top-2.5 left-2.5 z-10 size-8 rounded-md shadow-icon hover:bg-yellow hover:text-on-yellow">
       <ExternalLink aria-hidden className="size-3.5" />

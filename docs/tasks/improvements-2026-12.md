@@ -144,6 +144,11 @@ Status 2026-12-18: T11 and T12 are built. T13 (images) is not started, as planne
 
 ## Phase 4: Test runs
 
+Status 2026-12-18: T14, T15 and T16 are built and checked live on the fixture app.
+- T14: screenshots can carry their clean (unmarked) copy. A "Markings on/off" switch shows on any screenshot that has one, in the scenario view and in before/after compares, and the choice is remembered. The full-test skill now always saves both copies (the clean one in `raw/`), and the run index records both.
+- T15: the image viewer has Fit, Fit width (from the top, for long screenshots) and Actual size. The scenario and evidence grids have S/M/L tile sizes, remembered.
+- T16: `scout walkthrough-import <folder>` turns a record-walkthrough recording into a test-run session: one scenario per check, its screenshots (marked + clean), the video on the first scenario. Before-after recordings become before/after pairs. A new `/scout-walkthrough` skill records and then imports. The old feature-test skill is now `/scout-full-test`, and installing removes the old copy. The video has no chapter times yet, because the trimmed video's times don't match the recorded ones.
+
 ### T14. Keep both marked and clean screenshots
 - **Today:**
   - The run-app guide says to keep the unmarked original in a `raw/` folder, but the feature-test layout doesn't require it.
@@ -152,7 +157,7 @@ Status 2026-12-18: T11 and T12 are built. T13 (images) is not started, as planne
   - The skill must always save both copies.
   - The run index records both.
   - The viewer gets a Markings on/off toggle, kept as a preference.
-- **Files:** cli/templates/skills/scout-feature-test (run-scenario, run-index), run-app verdict-highlights, store/test-run.ts, evidence viewer.
+- **Files:** cli/templates/skills/scout-full-test (run-scenario, run-index), run-app verdict-highlights, store/test-run.ts, evidence viewer.
 
 ### T15. More image size options
 - **Today:** the viewer offers zoom in/out and fit only.

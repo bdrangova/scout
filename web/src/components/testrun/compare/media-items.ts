@@ -7,6 +7,8 @@ export type Side = "before" | "after";
 export interface SideMedia {
   kind: "image" | "video";
   path: string;
+  /** The screenshot without its verdict marks, when `path` is the marked copy. */
+  clean?: string;
   caption?: string;
 }
 
@@ -35,7 +37,8 @@ function sideMedia(capture: Capture | undefined, kind: "image" | "video"): SideM
   const path = kind === "video" ? capture.video : (capture.image ?? capture.video);
   if (path === undefined) return null;
   const isVideo = kind === "video" || (capture.image === undefined && capture.video !== undefined);
-  return { kind: isVideo ? "video" : "image", path, ...(capture.caption !== undefined ? { caption: capture.caption } : {}) };
+  const clean = !isVideo && capture.image !== undefined ? capture.cleanImage : undefined;
+  return { kind: isVideo ? "video" : "image", path, ...(clean !== undefined ? { clean } : {}), ...(capture.caption !== undefined ? { caption: capture.caption } : {}) };
 }
 
 function pairOf(step: Step, stepIndex: number): PairItem | null {
@@ -70,4 +73,9 @@ export function stepTitle(item: PairItem): string {
 export function stepResultOf(step: Step): "pass" | "fail" | null {
   const text = step.result?.trim().toLowerCase();
   return text === "pass" || text === "fail" ? text : null;
+}
+
+/** The file to show for a side: its clean copy while the marks are hidden. */
+export function shownPath(media: SideMedia, markingsShown: boolean): string {
+  return !markingsShown && media.clean !== undefined ? media.clean : media.path;
 }
